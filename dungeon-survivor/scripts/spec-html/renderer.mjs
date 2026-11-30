@@ -78,14 +78,15 @@ function renderRefLinks(refs) {
 
 function renderInlineCodeText(text) {
   const escaped = escapeHtml(text || '');
-  const codeTokens = [];
-  const withPlaceholders = escaped.replace(/`([^`]+)`/g, (_, code) => {
-    const idx = codeTokens.length;
-    codeTokens.push(`<code class="inline-code">${code}</code>`);
-    return `\u0000CODE_${idx}\u0000`;
-  });
-  const withBold = withPlaceholders.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-  return withBold.replace(/\u0000CODE_(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)]);
+  return escaped
+    .split(/(`[^`]+`)/g)
+    .map((part) => {
+      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+        return `<code class="inline-code">${part.slice(1, -1)}</code>`;
+      }
+      return part.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+    })
+    .join('');
 }
 
 function renderGlossarySection(glossary) {

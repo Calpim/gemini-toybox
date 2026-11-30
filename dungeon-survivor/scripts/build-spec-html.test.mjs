@@ -767,10 +767,6 @@ stateDiagram-v2
       0,
       `Found ${result.rawBacktickCount} raw backticks: ${JSON.stringify(result.backtickSamples)}`,
     );
-    assert.equal(
-      result.rawBoldCount,
-      0,
-      `Found ${result.rawBoldCount} raw **: ${JSON.stringify(result.boldSamples)}`,
-    );
+    assert.equal(result.rawBoldCount, 0, `Found ${result.rawBoldCount} raw **: ${JSON.stringify(result.boldSamples)}`);
   });
 });
