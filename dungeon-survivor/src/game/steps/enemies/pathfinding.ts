@@ -33,7 +33,13 @@ const BFS_NEIGHBORS: readonly [number, number][] = [
   [-1, -1],
 ];
 
-export function findBfsSteerTarget(enemy: EnemyState, player: PlayerState, map: DungeonMap, bfsDist: Int32Array): Vec2 {
+export function findBfsSteerTarget(
+  enemy: EnemyState,
+  player: PlayerState,
+  map: DungeonMap,
+  bfsDist: Int32Array,
+  ignoreBossGate = false,
+): Vec2 {
   const etx = Math.floor(enemy.x / TILE_SIZE);
   const ety = Math.floor(enemy.y / TILE_SIZE);
   const ptx = Math.floor(player.x / TILE_SIZE);
@@ -54,10 +60,10 @@ export function findBfsSteerTarget(enemy: EnemyState, player: PlayerState, map: 
     const nx = etx + dx;
     const ny = ety + dy;
     if (nx < 0 || ny < 0 || nx >= map.width || ny >= map.height) continue;
-    if (isWallTile(map, nx, ny)) continue;
+    if (isWallTile(map, nx, ny, ignoreBossGate)) continue;
     // Prevent diagonal corner clipping against adjacent wall tiles
     if (dx !== 0 && dy !== 0) {
-      if (isWallTile(map, etx + dx, ety) || isWallTile(map, etx, ety + dy)) continue;
+      if (isWallTile(map, etx + dx, ety, ignoreBossGate) || isWallTile(map, etx, ety + dy, ignoreBossGate)) continue;
     }
     const nd = bfsDist[ny * map.width + nx] ?? -1;
     if (nd >= 0 && nd < bestDist) {
@@ -78,6 +84,7 @@ export function findScoutFleeTarget(
   player: PlayerState,
   map: DungeonMap,
   bfsDist: Int32Array,
+  ignoreBossGate = false,
 ): Vec2 {
   const etx = Math.floor(enemy.x / TILE_SIZE);
   const ety = Math.floor(enemy.y / TILE_SIZE);
@@ -101,7 +108,7 @@ export function findScoutFleeTarget(
     let bestExitScore = -Infinity;
     for (const c of exitCandidates) {
       if (c.tx <= 0 || c.ty <= 0 || c.tx >= map.width - 1 || c.ty >= map.height - 1) continue;
-      if (isWallTile(map, c.tx, c.ty)) continue;
+      if (isWallTile(map, c.tx, c.ty, ignoreBossGate)) continue;
       const exitWorld = tileCenterWorld(c.tx, c.ty);
       const exitBfs = bfsDist[c.ty * map.width + c.tx] ?? -1;
       const distFromScout = Math.hypot(exitWorld.x - enemy.x, exitWorld.y - enemy.y);
@@ -125,7 +132,7 @@ export function findScoutFleeTarget(
     const probeY = enemy.y + (awayDy / awayLen) * (TILE_SIZE * 0.85);
     const probeTx = Math.floor(probeX / TILE_SIZE);
     const probeTy = Math.floor(probeY / TILE_SIZE);
-    directBlocked = isWallTile(map, probeTx, probeTy);
+    directBlocked = isWallTile(map, probeTx, probeTy, ignoreBossGate);
   }
 
   let bestScore = -Infinity;
@@ -136,9 +143,9 @@ export function findScoutFleeTarget(
     const nx = etx + dx;
     const ny = ety + dy;
     if (nx <= 0 || ny <= 0 || nx >= map.width - 1 || ny >= map.height - 1) continue;
-    if (isWallTile(map, nx, ny)) continue;
+    if (isWallTile(map, nx, ny, ignoreBossGate)) continue;
     if (dx !== 0 && dy !== 0) {
-      if (isWallTile(map, etx + dx, ety) || isWallTile(map, etx, ety + dy)) continue;
+      if (isWallTile(map, etx + dx, ety, ignoreBossGate) || isWallTile(map, etx, ety + dy, ignoreBossGate)) continue;
     }
     const nw = tileCenterWorld(nx, ny);
     const nd = bfsDist[ny * map.width + nx] ?? -1;

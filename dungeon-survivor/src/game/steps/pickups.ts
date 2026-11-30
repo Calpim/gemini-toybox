@@ -63,6 +63,10 @@ export function stepPickupsAndFx(
   }
 
   // 11. Floating texts, Visual FX, Particles, Screen Shake, and Toast Notifications lifetimes
+  stepAmbientEffects(state, clampedDt);
+}
+
+export function stepAmbientEffects(state: GameState, clampedDt: number): void {
   if ((state.shakeTimer ?? 0) > 0) {
     state.shakeTimer = Math.max(0, (state.shakeTimer ?? 0) - clampedDt);
     if (state.shakeTimer <= 0) state.shakeIntensity = 0;

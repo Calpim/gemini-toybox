@@ -9,6 +9,7 @@ export function resolveCircleGridCollision(
   y: number,
   radius: number,
   map: DungeonMap,
+  ignoreBossGate = false,
 ): { x: number; y: number } {
   let nx = x;
   let ny = y;
@@ -20,7 +21,7 @@ export function resolveCircleGridCollision(
 
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
-      if (!isWallTile(map, tx, ty)) continue;
+      if (!isWallTile(map, tx, ty, ignoreBossGate)) continue;
 
       const left = tx * TILE_SIZE;
       const right = left + TILE_SIZE;

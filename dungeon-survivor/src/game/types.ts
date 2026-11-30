@@ -91,13 +91,15 @@ export interface EnemyState {
   isStairsGuard?: boolean;
   isRoomBoss?: boolean;
   isGrandBoss?: boolean;
+  bossPhase?: 1 | 2 | 3;
   bossPatternIndex?: number;
-  dashState?: 'none' | 'windup' | 'dashing' | 'recovering';
+  dashState?: 'none' | 'windup' | 'dashing' | 'turn_windup' | 'recovering';
   dashTimer?: number;
   dashCooldown?: number;
   dashDir?: Vec2;
   dashSpeed?: number;
   dashBouncesLeft?: number;
+  dashTurnsLeft?: number;
   mortarCooldown?: number;
 }
 
@@ -188,6 +190,7 @@ export interface BossLaserState {
   windup: number;
   duration: number;
   hitPlayer: boolean;
+  spawnAfterglow?: boolean;
 }
 
 export interface ChestState {
@@ -271,7 +274,19 @@ export type SoundEventKind =
   | 'alert'
   | 'stairs_unlock'
   | 'boss_dash'
+  | 'boss_intro'
+  | 'boss_phase'
+  | 'gate_lock'
   | 'floor_clear';
+
+export interface BossIntroState {
+  bossId: number;
+  kind: 'guardian' | 'grand';
+  timer: number;
+  duration: number;
+  targetX: number;
+  targetY: number;
+}
 
 export interface ParticleState {
   x: number;
@@ -312,5 +327,8 @@ export interface GameState {
   fountainUsed?: boolean;
   nextEntityId: number;
   floorBannerTimer: number;
+  bossIntroTriggered?: boolean;
+  bossIntro?: BossIntroState | undefined;
+  hitStopTimer?: number;
   stats: GameStats;
 }

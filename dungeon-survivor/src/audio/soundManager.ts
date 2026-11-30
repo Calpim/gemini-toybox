@@ -225,6 +225,20 @@ export class SoundManager {
         this.playTone(ctx, 'sawtooth', 260, 90, 0.18, 0.09);
         this.playNoise(ctx, 1200, 0.15, 0.08, 'bandpass');
         break;
+      case 'boss_intro':
+        this.playTone(ctx, 'sawtooth', 110, 55, 0.45, 0.13);
+        this.playTone(ctx, 'square', 440, 220, 0.16, 0.08, 0.05);
+        this.playTone(ctx, 'square', 660, 330, 0.2, 0.08, 0.22);
+        break;
+      case 'boss_phase':
+        this.playTone(ctx, 'sawtooth', 130, 260, 0.28, 0.12);
+        this.playTone(ctx, 'square', 330, 660, 0.24, 0.09, 0.08);
+        this.playNoise(ctx, 900, 0.22, 0.11, 'bandpass', 0.04);
+        break;
+      case 'gate_lock':
+        this.playTone(ctx, 'triangle', 140, 70, 0.2, 0.11);
+        this.playNoise(ctx, 600, 0.14, 0.09, 'lowpass');
+        break;
       case 'floor_clear':
         this.playTone(ctx, 'sine', 440, 880, 0.18, 0.09);
         this.playTone(ctx, 'sine', 660, 1320, 0.22, 0.08, 0.08);

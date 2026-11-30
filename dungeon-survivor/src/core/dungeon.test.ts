@@ -154,18 +154,30 @@ describe('Dungeon generation & collision (APP-MAP-01 / APP-MAP-02 / APP-CMB-03)'
         ),
         'stairsRoom',
       );
-      expect(stairsRoom.w).toBeGreaterThanOrEqual(11);
-      expect(stairsRoom.h).toBeGreaterThanOrEqual(9);
+      expect(stairsRoom.w).toBeGreaterThanOrEqual(15);
+      expect(stairsRoom.h).toBeGreaterThanOrEqual(13);
+      expect(gMap.bossRoomId).toBe(stairsRoom.id);
+      expect((gMap.bossGateTiles ?? []).length).toBeGreaterThanOrEqual(2);
     }
 
     for (const bf of [10, 20]) {
       const bMap = generateDungeon({ floor: bf, seed: 999 });
       expect(bMap.floorType).toBe('boss');
-      expect(bMap.rooms).toHaveLength(2);
-      const [anteroom, arena] = bMap.rooms;
+      expect(bMap.width).toBe(62);
+      expect(bMap.rooms).toHaveLength(3);
+      const [anteroom, arena, stairsRoom] = bMap.rooms;
       expect(anteroom?.w).toBeGreaterThanOrEqual(8);
       expect(arena?.w).toBeGreaterThanOrEqual(20);
       expect(arena?.h).toBeGreaterThanOrEqual(20);
+      expect(stairsRoom?.w).toBeGreaterThanOrEqual(8);
+      expect(bMap.bossRoomId).toBe(arena?.id);
+      expect((bMap.bossGateTiles ?? []).length).toBeGreaterThanOrEqual(4);
+      if (stairsRoom) {
+        expect(bMap.stairsTile.tx).toBeGreaterThanOrEqual(stairsRoom.x);
+        expect(bMap.stairsTile.tx).toBeLessThan(stairsRoom.x + stairsRoom.w);
+        expect(bMap.stairsTile.ty).toBeGreaterThanOrEqual(stairsRoom.y);
+        expect(bMap.stairsTile.ty).toBeLessThan(stairsRoom.y + stairsRoom.h);
+      }
       const fountainTile = mustDefined(bMap.fountainTile, 'bMap.fountainTile');
       expect(getTile(bMap, fountainTile.tx, fountainTile.ty)).toBe('fountain');
       expect(getTile(bMap, bMap.stairsTile.tx, bMap.stairsTile.ty)).toBe('stairs');

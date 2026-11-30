@@ -318,6 +318,7 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     expect(getStairsLockCount(state)).toBe(1);
 
     state.enemies = [grandBoss];
+    state.bossIntroTriggered = true;
     state.player.baseAttackCooldown = 999;
     state.player.x = grandBoss.x - 160;
     state.player.y = grandBoss.y;
@@ -730,6 +731,7 @@ describe('Enemy AI, spawning, and boss simulation', () => {
 
     // 3. Guardian boss (3/6/9F) speed, 2-burst mortar, shorter attack cooldown (1.50s), and shorter dash recovery (0.75s)
     const g3State = createGameState({ seed: 9204, startFloor: 3 });
+    g3State.bossIntroTriggered = true;
     const guardian = mustDefined(g3State.enemies.find((e) => e.isRoomBoss && !e.isGrandBoss));
     expect(guardian.speed).toBe(114);
     guardian.awake = true;
@@ -759,5 +761,121 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     deepState.respawnTimer = 0.01;
     stepGame(deepState, { x: 0, y: 0 }, 0.02);
     expect(deepState.enemies.length).toBe(52);
+  });
+
+  it('[#63] transitions Guardian (2-phase) and Grand Boss (3-phase) on HP thresholds with brake-telegraphed turns and combo attacks', () => {
+    // 1. Guardian HP <= 50% -> Phase 2 (hitStop, wall+homing combo, brake-telegraphed right-angle turn, shorter CD)
+    const gState = createGameState({ seed: 9301, startFloor: 3 });
+    gState.bossIntroTriggered = true;
+    const guardian = mustDefined(gState.enemies.find((e) => e.isRoomBoss && !e.isGrandBoss));
+    gState.enemies = [guardian];
+    gState.player.x = guardian.x - 120;
+    gState.player.y = guardian.y + 60;
+    gState.player.invulnTimer = 99;
+    gState.player.baseAttackCooldown = 999;
+    guardian.awake = true;
+    guardian.hp = Math.floor(guardian.maxHp * 0.5);
+    stepGame(gState, { x: 0, y: 0 }, 0.02);
+
+    expect(guardian.bossPhase).toBe(2);
+    expect(gState.hitStopTimer).toBeGreaterThan(0);
+    expect(gState.soundEvents).toContain('boss_phase');
+    gState.hitStopTimer = 0;
+
+    // Pattern 2 combo: wall-bounce shots + homing shots
+    gState.enemyProjectiles = [];
+    guardian.bossPatternIndex = 2;
+    guardian.attackCooldown = 0.01;
+    stepGame(gState, { x: 0, y: 0 }, 0.02);
+    expect(gState.enemyProjectiles.some((p) => (p.bouncesLeft ?? 0) > 0)).toBe(true);
+    expect(gState.enemyProjectiles.some((p) => (p.homingRate ?? 0) > 0)).toBe(true);
+
+    // Dash enters turn_windup brake before turning
+    guardian.bossPatternIndex = 3;
+    guardian.attackCooldown = 0.01;
+    stepGame(gState, { x: 0, y: 0 }, 0.02);
+    expect(guardian.dashState).toBe('windup');
+    expect(guardian.attackCooldown).toBeCloseTo(1.2, 2);
+    let sawTurnWindup = false;
+    for (let i = 0; i < 32; i++) {
+      stepGame(gState, { x: 0, y: 0 }, 0.05);
+      if (guardian.dashState === 'turn_windup') sawTurnWindup = true;
+    }
+    expect(sawTurnWindup).toBe(true);
+
+    // 2. Grand Boss HP <= 50% -> Phase 2 (2 lasers with afterglow spread bullets, 12-way ring, brake turn)
+    const bState = createGameState({ seed: 9302, startFloor: 10 });
+    bState.bossIntroTriggered = true;
+    const boss = mustDefined(bState.enemies.find((e) => e.isGrandBoss));
+    bState.enemies = [boss];
+    bState.player.x = boss.x - 160;
+    bState.player.y = boss.y + 80;
+    bState.player.invulnTimer = 99;
+    bState.player.baseAttackCooldown = 999;
+    boss.awake = true;
+    boss.hp = Math.floor(boss.maxHp * 0.5);
+    stepGame(bState, { x: 0, y: 0 }, 0.02);
+
+    expect(boss.bossPhase).toBe(2);
+    expect(bState.enemyProjectiles.length).toBeGreaterThanOrEqual(12);
+    bState.hitStopTimer = 0;
+
+    bState.bossLasers = [];
+    bState.enemyProjectiles = [];
+    boss.bossPatternIndex = 2;
+    boss.attackCooldown = 0.01;
+    stepGame(bState, { x: 0, y: 0 }, 0.02);
+    expect(bState.bossLasers).toHaveLength(2);
+    expect(bState.bossLasers[0]?.spawnAfterglow).toBe(true);
+
+    // Advance until lasers expire -> afterglow bullets spawn sideways
+    boss.attackCooldown = 99;
+    boss.mortarCooldown = 99;
+    for (let i = 0; i < 25; i++) {
+      stepGame(bState, { x: 0, y: 0 }, 0.05);
+    }
+    expect(bState.bossLasers).toHaveLength(0);
+    expect(bState.enemyProjectiles.length).toBeGreaterThanOrEqual(4);
+
+    // Charge-dash combo during Phase 2: runs straight to end, fires landing burst, enters turn_windup re-aim, then recovers
+    boss.bossPatternIndex = 3;
+    boss.attackCooldown = 0.01;
+    stepGame(bState, { x: 0, y: 0 }, 0.02);
+    const initialDir = { ...mustDefined(boss.dashDir) };
+    // Move player sideways so re-aim direction differs clearly
+    bState.player.x = boss.x;
+    bState.player.y = boss.y + 180;
+    let bossSawTurnWindup = false;
+    for (let i = 0; i < 32; i++) {
+      stepGame(bState, { x: 0, y: 0 }, 0.05);
+      if (boss.dashState === 'turn_windup') bossSawTurnWindup = true;
+    }
+    expect(bossSawTurnWindup).toBe(true);
+    const turnedDir = mustDefined(boss.dashDir);
+    expect(Math.hypot(turnedDir.x - initialDir.x, turnedDir.y - initialDir.y)).toBeGreaterThan(0.2);
+
+    // 3. Grand Boss direct jump from >50% to <=25% goes straight to Phase 3 (3 lasers + 2 cross mortars)
+    const b3State = createGameState({ seed: 9303, startFloor: 10 });
+    b3State.bossIntroTriggered = true;
+    const boss3 = mustDefined(b3State.enemies.find((e) => e.isGrandBoss));
+    b3State.enemies = [boss3];
+    b3State.player.x = boss3.x - 160;
+    b3State.player.y = boss3.y;
+    b3State.player.invulnTimer = 99;
+    b3State.player.baseAttackCooldown = 999;
+    boss3.awake = true;
+    boss3.hp = Math.floor(boss3.maxHp * 0.2);
+    stepGame(b3State, { x: 0, y: 0 }, 0.02);
+
+    expect(boss3.bossPhase).toBe(3);
+    b3State.hitStopTimer = 0;
+    b3State.bossLasers = [];
+    b3State.mortarZones = [];
+    boss3.bossPatternIndex = 2;
+    boss3.attackCooldown = 0.01;
+    boss3.mortarCooldown = 99;
+    stepGame(b3State, { x: 0, y: 0 }, 0.02);
+    expect(b3State.bossLasers).toHaveLength(3);
+    expect(b3State.mortarZones).toHaveLength(2);
   });
 });

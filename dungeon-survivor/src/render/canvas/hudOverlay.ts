@@ -213,6 +213,59 @@ export function renderFloorBanner(
   ctx.restore();
 }
 
+export function renderBossIntroBanner(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  state: GameState,
+  nowSec: number,
+): void {
+  const intro = state.bossIntro;
+  if (!intro || intro.timer <= 0 || intro.duration <= 0) return;
+
+  const p = Math.max(0, Math.min(1, 1 - intro.timer / intro.duration));
+  const alpha = p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1;
+  const isGrand = intro.kind === 'grand';
+  const accentColor = isGrand ? '#f43f5e' : '#f59e0b';
+  const glowColor = isGrand ? 'rgba(244, 63, 94, 0.35)' : 'rgba(245, 158, 11, 0.35)';
+  const titleText = isGrand ? 'ALERT // GRAND BOSS DETECTED' : 'WARNING // FLOOR GUARDIAN';
+  const subText = isGrand ? '階層主出現 — 殲滅せよ' : 'ガーディアン出現 — 退路封鎖';
+
+  const bandH = 82;
+  const bandY = Math.round(height * 0.5 - bandH / 2);
+  const pulse = 0.75 + 0.25 * Math.sin(nowSec * 16);
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = 'rgba(6, 10, 20, 0.84)';
+  ctx.fillRect(0, bandY, width, bandH);
+
+  ctx.fillStyle = glowColor;
+  ctx.fillRect(0, bandY - 3, width, 4);
+  ctx.fillRect(0, bandY + bandH - 1, width, 4);
+
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, bandY);
+  ctx.lineTo(width, bandY);
+  ctx.moveTo(0, bandY + bandH);
+  ctx.lineTo(width, bandY + bandH);
+  ctx.stroke();
+
+  ctx.fillStyle = accentColor;
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha * pulse));
+  ctx.font = `bold ${width < 540 ? 16 : 22}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.fillText(titleText, width / 2, bandY + 34);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.font = `bold ${width < 540 ? 12 : 14}px sans-serif`;
+  ctx.fillText(subText, width / 2, bandY + 60);
+  ctx.restore();
+}
+
 export function renderMinimap(
   ctx: CanvasRenderingContext2D,
   canvasWidth: number,
