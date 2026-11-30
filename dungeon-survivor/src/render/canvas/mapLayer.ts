@@ -148,6 +148,31 @@ export interface RenderMapTilesParams {
   nowSec: number;
 }
 
+function renderBossGateTiles(ctx: CanvasRenderingContext2D, map: DungeonMap, nowSec: number): void {
+  if (!map.bossGateLocked || !map.bossGateTiles || map.bossGateTiles.length === 0) return;
+  const isGrandFloor = map.floorType === 'boss';
+  const gateRgb = isGrandFloor ? '244, 63, 94' : '245, 158, 11';
+  const pulse = 0.65 + 0.35 * Math.sin(nowSec * 10);
+  ctx.save();
+  for (const g of map.bossGateTiles) {
+    const gx = g.tx * TILE_SIZE;
+    const gy = g.ty * TILE_SIZE;
+    ctx.fillStyle = `rgba(${gateRgb}, ${(0.18 * pulse).toFixed(2)})`;
+    ctx.fillRect(gx, gy, TILE_SIZE, TILE_SIZE);
+    ctx.strokeStyle = `rgba(${gateRgb}, ${(0.88 * pulse).toFixed(2)})`;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(gx + 2, gy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.beginPath();
+    for (let b = 1; b <= 3; b++) {
+      const offset = (TILE_SIZE * b) / 4;
+      ctx.moveTo(gx + 3, gy + offset);
+      ctx.lineTo(gx + TILE_SIZE - 3, gy + offset);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function renderMapTilesAndInteractables({
   ctx,
   state,
@@ -276,6 +301,9 @@ export function renderMapTilesAndInteractables({
     }
     ctx.restore();
   }
+
+  // 2.5. Locked Boss Room Laser Gates
+  renderBossGateTiles(ctx, map, nowSec);
 
   // 3. Pickups (only on explored tiles)
   for (const p of state.pickups) {

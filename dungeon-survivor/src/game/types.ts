@@ -271,7 +271,18 @@ export type SoundEventKind =
   | 'alert'
   | 'stairs_unlock'
   | 'boss_dash'
+  | 'boss_intro'
+  | 'gate_lock'
   | 'floor_clear';
+
+export interface BossIntroState {
+  bossId: number;
+  kind: 'guardian' | 'grand';
+  timer: number;
+  duration: number;
+  targetX: number;
+  targetY: number;
+}
 
 export interface ParticleState {
   x: number;
@@ -312,5 +323,7 @@ export interface GameState {
   fountainUsed?: boolean;
   nextEntityId: number;
   floorBannerTimer: number;
+  bossIntroTriggered?: boolean;
+  bossIntro?: BossIntroState | undefined;
   stats: GameStats;
 }

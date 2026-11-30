@@ -16,6 +16,7 @@ import {
   computeNotificationLayout,
   computeTopSafeY,
   type HudSafeInsets,
+  renderBossIntroBanner,
   renderFloorBanner,
   renderMinimap,
   renderNotifications,
@@ -50,11 +51,30 @@ export function renderGame(
   ctx.fillStyle = '#040711';
   ctx.fillRect(0, 0, width, height);
 
-  const zoom = computeCameraZoom(width, height);
+  const baseZoom = computeCameraZoom(width, height);
+  let camFocusX = player.x;
+  let camFocusY = player.y;
+  let zoom = baseZoom;
+
+  if (state.bossIntro && state.bossIntro.duration > 0) {
+    const p = Math.max(0, Math.min(1, 1 - state.bossIntro.timer / state.bossIntro.duration));
+    let blend = 1;
+    if (p < 0.25) {
+      const t = p / 0.25;
+      blend = t * t * (3 - 2 * t);
+    } else if (p > 0.75) {
+      const t = (1 - p) / 0.25;
+      blend = t * t * (3 - 2 * t);
+    }
+    camFocusX = player.x + (state.bossIntro.targetX - player.x) * blend;
+    camFocusY = player.y + (state.bossIntro.targetY - player.y) * blend;
+    zoom = baseZoom * (1 + 0.22 * blend);
+  }
+
   const viewW = width / zoom;
   const viewH = height / zoom;
-  let camX = player.x - viewW / 2;
-  let camY = player.y - viewH / 2;
+  let camX = camFocusX - viewW / 2;
+  let camY = camFocusY - viewH / 2;
   if ((state.shakeTimer ?? 0) > 0 && (state.shakeIntensity ?? 0) > 0) {
     const amp = (state.shakeIntensity ?? 0) * Math.min(1, (state.shakeTimer ?? 0) * 6);
     camX += Math.sin(nowSec * 97) * amp;
@@ -112,4 +132,7 @@ export function renderGame(
 
   // 14. Sleek sci-fi cut-corner Floor Entry Banner
   renderFloorBanner(ctx, width, height, state, topSafeY);
+
+  // 15. Boss Intro Cinematic Warning Banner
+  renderBossIntroBanner(ctx, width, height, state, nowSec);
 }

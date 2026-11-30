@@ -40,6 +40,9 @@ export interface DungeonMap {
   startTile: { tx: number; ty: number };
   stairsTile: { tx: number; ty: number };
   fountainTile?: { tx: number; ty: number };
+  bossRoomId?: number | undefined;
+  bossGateTiles?: { tx: number; ty: number }[] | undefined;
+  bossGateLocked?: boolean;
   floorType: FloorType;
   floor: number;
   seed: number;
@@ -62,7 +65,18 @@ export function getTile(map: DungeonMap, tx: number, ty: number): TileType {
   return map.tiles[ty * map.width + tx] ?? 'wall';
 }
 
+export function isBossGateTile(map: Pick<DungeonMap, 'bossGateTiles'>, tx: number, ty: number): boolean {
+  if (!map.bossGateTiles) return false;
+  for (const g of map.bossGateTiles) {
+    if (g.tx === tx && g.ty === ty) return true;
+  }
+  return false;
+}
+
 export function isWallTile(map: DungeonMap, tx: number, ty: number): boolean {
+  if (map.bossGateLocked && isBossGateTile(map, tx, ty)) {
+    return true;
+  }
   return getTile(map, tx, ty) === 'wall';
 }
 
@@ -400,19 +414,50 @@ function buildRoomMasks(
   return { roomMask, nearRoomMask };
 }
 
+function collectRoomGateTiles(
+  tiles: readonly TileType[],
+  width: number,
+  height: number,
+  room: Room,
+): { tx: number; ty: number }[] {
+  const gates: { tx: number; ty: number }[] = [];
+  const seen = new Set<number>();
+  const addIfFloor = (tx: number, ty: number) => {
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return;
+    const idx = ty * width + tx;
+    if (seen.has(idx)) return;
+    if (tiles[idx] !== 'wall') {
+      seen.add(idx);
+      gates.push({ tx, ty });
+    }
+  };
+  for (let tx = room.x; tx < room.x + room.w; tx++) {
+    addIfFloor(tx, room.y - 1);
+    addIfFloor(tx, room.y + room.h);
+  }
+  for (let ty = room.y; ty < room.y + room.h; ty++) {
+    addIfFloor(room.x - 1, ty);
+    addIfFloor(room.x + room.w, ty);
+  }
+  return gates;
+}
+
 function generateBossFloor(floor: number, seed: number, corridorWidth: 1 | 2 | 3): DungeonMap {
-  const width = 48;
+  const width = 62;
   const height = 34;
   const tiles: TileType[] = new Array(width * height).fill('wall');
 
   // Room 0: Safe healing fountain anteroom (10x10)
   const anteroom: Room = { id: 0, x: 3, y: 12, w: 10, h: 10, cx: 8, cy: 17 };
   // Room 1: Grand boss arena (22x22)
-  const arena: Room = { id: 1, x: 21, y: 6, w: 22, h: 22, cx: 32, cy: 17 };
-  const rooms: Room[] = [anteroom, arena];
+  const arena: Room = { id: 1, x: 20, y: 6, w: 22, h: 22, cx: 31, cy: 17 };
+  // Room 2: Safe post-boss stairs room (10x10)
+  const stairsRoom: Room = { id: 2, x: 49, y: 12, w: 10, h: 10, cx: 54, cy: 17 };
+  const rooms: Room[] = [anteroom, arena, stairsRoom];
 
   carveRect(tiles, width, height, anteroom.x, anteroom.y, anteroom.w, anteroom.h);
   carveRect(tiles, width, height, arena.x, arena.y, arena.w, arena.h);
+  carveRect(tiles, width, height, stairsRoom.x, stairsRoom.y, stairsRoom.w, stairsRoom.h);
 
   const { roomMask, nearRoomMask } = buildRoomMasks(width, height, rooms);
   const corridorMask = new Uint8Array(width * height);
@@ -427,13 +472,26 @@ function generateBossFloor(floor: number, seed: number, corridorWidth: 1 | 2 | 3
     arena,
     corridorWidth,
   );
+  routeNonOverlappingCorridor(
+    tiles,
+    width,
+    height,
+    roomMask,
+    nearRoomMask,
+    corridorMask,
+    arena,
+    stairsRoom,
+    corridorWidth,
+  );
 
   const startTile = { tx: 6, ty: anteroom.cy };
   const fountainTile = { tx: 10, ty: anteroom.cy };
-  const stairsTile = { tx: arena.x + arena.w - 3, ty: arena.cy };
+  const stairsTile = { tx: stairsRoom.cx, ty: stairsRoom.cy };
 
   tiles[fountainTile.ty * width + fountainTile.tx] = 'fountain';
   tiles[stairsTile.ty * width + stairsTile.tx] = 'stairs';
+
+  const bossGateTiles = collectRoomGateTiles(tiles, width, height, arena);
 
   return {
     width,
@@ -443,6 +501,9 @@ function generateBossFloor(floor: number, seed: number, corridorWidth: 1 | 2 | 3
     startTile,
     stairsTile,
     fountainTile,
+    bossRoomId: arena.id,
+    bossGateTiles,
+    bossGateLocked: false,
     floorType: 'boss',
     floor,
     seed,
@@ -475,10 +536,10 @@ export function generateDungeon(options: GenerateDungeonOptions): DungeonMap {
 
   for (let attempt = 0; attempt < 260 && rooms.length < targetRooms; attempt++) {
     const needSpaciousGuardianRoom =
-      floorType === 'guardian' && rooms.length >= 1 && !rooms.slice(1).some((r) => r.w >= 11 && r.h >= 9);
+      floorType === 'guardian' && rooms.length >= 1 && !rooms.slice(1).some((r) => r.w >= 15 && r.h >= 13);
 
-    const rw = needSpaciousGuardianRoom ? rng.int(11, 13) : rng.int(8, 13);
-    const rh = needSpaciousGuardianRoom ? rng.int(9, 11) : rng.int(7, 11);
+    const rw = needSpaciousGuardianRoom ? rng.int(15, 17) : rng.int(8, 13);
+    const rh = needSpaciousGuardianRoom ? rng.int(13, 15) : rng.int(7, 11);
     const rx = rng.int(2, width - rw - 3);
     const ry = rng.int(2, height - rh - 3);
     const candidate = { x: rx, y: ry, w: rw, h: rh };
@@ -498,11 +559,11 @@ export function generateDungeon(options: GenerateDungeonOptions): DungeonMap {
   }
 
   // Fallback guarantee: at least 2 wide rooms even on pathological seeds
-  if (rooms.length < 2 || (floorType === 'guardian' && !rooms.slice(1).some((r) => r.w >= 11 && r.h >= 9))) {
+  if (rooms.length < 2 || (floorType === 'guardian' && !rooms.slice(1).some((r) => r.w >= 15 && r.h >= 13))) {
     tiles.fill('wall');
     const fallbackA: Room = { id: 0, x: 3, y: 3, w: 9, h: 8, cx: 7, cy: 7 };
-    const bw = floorType === 'guardian' ? 12 : 9;
-    const bh = floorType === 'guardian' ? 10 : 8;
+    const bw = floorType === 'guardian' ? 16 : 9;
+    const bh = floorType === 'guardian' ? 14 : 8;
     const bx = width - bw - 3;
     const by = height - bh - 3;
     const fallbackB: Room = {
@@ -573,7 +634,7 @@ export function generateDungeon(options: GenerateDungeonOptions): DungeonMap {
   const bfsDist = computeBfsDistances(width, height, tiles, startTile.tx, startTile.ty);
 
   const eligibleStairsRooms =
-    floorType === 'guardian' ? rooms.slice(1).filter((r) => r.w >= 11 && r.h >= 9) : rooms.slice(1);
+    floorType === 'guardian' ? rooms.slice(1).filter((r) => r.w >= 15 && r.h >= 13) : rooms.slice(1);
   const candidates = eligibleStairsRooms.length > 0 ? eligibleStairsRooms : rooms.slice(1);
 
   let stairsRoom = candidates[candidates.length - 1];
@@ -592,6 +653,9 @@ export function generateDungeon(options: GenerateDungeonOptions): DungeonMap {
   const stairsTile = { tx: stairsRoom.cx, ty: stairsRoom.cy };
   tiles[stairsTile.ty * width + stairsTile.tx] = 'stairs';
 
+  const bossRoomId = floorType === 'guardian' ? stairsRoom.id : undefined;
+  const bossGateTiles = floorType === 'guardian' ? collectRoomGateTiles(tiles, width, height, stairsRoom) : undefined;
+
   return {
     width,
     height,
@@ -599,6 +663,9 @@ export function generateDungeon(options: GenerateDungeonOptions): DungeonMap {
     rooms,
     startTile,
     stairsTile,
+    bossRoomId,
+    bossGateTiles,
+    bossGateLocked: false,
     floorType,
     floor,
     seed,

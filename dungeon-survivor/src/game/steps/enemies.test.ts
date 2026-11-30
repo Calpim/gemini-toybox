@@ -318,6 +318,7 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     expect(getStairsLockCount(state)).toBe(1);
 
     state.enemies = [grandBoss];
+    state.bossIntroTriggered = true;
     state.player.baseAttackCooldown = 999;
     state.player.x = grandBoss.x - 160;
     state.player.y = grandBoss.y;
@@ -730,6 +731,7 @@ describe('Enemy AI, spawning, and boss simulation', () => {
 
     // 3. Guardian boss (3/6/9F) speed, 2-burst mortar, shorter attack cooldown (1.50s), and shorter dash recovery (0.75s)
     const g3State = createGameState({ seed: 9204, startFloor: 3 });
+    g3State.bossIntroTriggered = true;
     const guardian = mustDefined(g3State.enemies.find((e) => e.isRoomBoss && !e.isGrandBoss));
     expect(guardian.speed).toBe(114);
     guardian.awake = true;

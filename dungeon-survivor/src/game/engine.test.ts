@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRoomAtTile, TILE_SIZE, tileCenterWorld } from '../core/dungeon';
+import { findRoomAtTile, isWallTile, TILE_SIZE, tileCenterWorld } from '../core/dungeon';
 import { computeCameraZoom } from '../render/canvasRenderer';
 import { mustAt, mustDefined } from '../testUtils';
 import {
@@ -69,6 +69,7 @@ describe('Game simulation engine (core loop, floor progression, and vision)', ()
 
     // 3F (guardian floor) spawns Guardian mid-boss scaled with player level and locks stairs
     const state = createGameState({ seed: 2026, startFloor: 3 });
+    state.bossIntroTriggered = true;
     expect(state.floor).toBe(3);
     const guards = state.enemies.filter((e) => e.isStairsGuard);
     const roomBoss = state.enemies.find((e) => e.isRoomBoss && !e.isGrandBoss);
@@ -93,7 +94,7 @@ describe('Game simulation engine (core loop, floor progression, and vision)', ()
     state.player.y = firstRoom.cy * TILE_SIZE;
     stepGame(state, { x: 0, y: 0 }, 1 / 60);
     expect(getStairsLockCount(state)).toBe(0);
-    expect(state.notifications.some((n) => n.text.includes('封印が解けた'))).toBe(true);
+    expect(state.notifications.some((n) => n.text.includes('封印') && n.text.includes('解けた'))).toBe(true);
     const bossDrop = mustDefined(
       state.pickups.find((p) => p.kind === 'equip'),
       'bossDrop',
@@ -304,5 +305,70 @@ describe('Game simulation engine (core loop, floor progression, and vision)', ()
     expect(state.floor).toBe(11);
     expect(state.stats.clearTime10F).toBeCloseTo(2.0, 5);
     expect(state.notifications.some((n) => n.text.includes('10F CLEAR!') && n.text.includes('00:02'))).toBe(true);
+  });
+
+  it('[#26] triggers boss intro cinematic, locks boss room gates as walls, enlarges Grand Boss (radius=35), and unlocks on defeat', () => {
+    const state = createGameState({ seed: 999, startFloor: 10 });
+    const grandBoss = mustDefined(
+      state.enemies.find((e) => e.isGrandBoss),
+      'grandBoss',
+    );
+    expect(grandBoss.radius).toBe(35);
+    expect(state.map.bossGateLocked).toBe(false);
+    expect((state.map.bossGateTiles ?? []).length).toBeGreaterThanOrEqual(4);
+
+    // Move player into boss arena interior (inside margin +1)
+    const arena = mustDefined(
+      state.map.rooms.find((r) => r.id === state.map.bossRoomId),
+      'arena',
+    );
+    state.player.x = (arena.x + 2) * 40 + 20;
+    state.player.y = arena.cy * 40 + 20;
+    stepGame(state, { x: 0, y: 0 }, 1 / 60);
+
+    expect(state.bossIntroTriggered).toBe(true);
+    expect(state.map.bossGateLocked).toBe(true);
+    expect(state.bossIntro).toBeDefined();
+    expect(state.bossIntro?.kind).toBe('grand');
+    expect(state.soundEvents).toContain('boss_intro');
+    expect(state.soundEvents).toContain('gate_lock');
+
+    // Gate tiles act as walls while locked
+    const gate = mustDefined(state.map.bossGateTiles?.[0], 'gateTile');
+    expect(isWallTile(state.map, gate.tx, gate.ty)).toBe(true);
+
+    // During cinematic intro, player position is frozen
+    const pxBefore = state.player.x;
+    for (let i = 0; i < 10; i++) {
+      stepGame(state, { x: 1, y: 0 }, 0.05);
+    }
+    expect(state.player.x).toBe(pxBefore);
+    expect(state.bossIntro).toBeDefined();
+
+    // Finish remaining 1.6s cinematic
+    for (let i = 0; i < 25; i++) {
+      stepGame(state, { x: 0, y: 0 }, 0.05);
+    }
+    expect(state.bossIntro).toBeUndefined();
+
+    // Defeating Grand Boss unlocks gates
+    grandBoss.hp = 1;
+    state.projectiles.push({
+      id: state.nextEntityId++,
+      kind: 'base',
+      x: grandBoss.x,
+      y: grandBoss.y,
+      vx: 0,
+      vy: 0,
+      radius: 12,
+      damage: 999,
+      life: 1,
+      pierce: false,
+      hitEnemyIds: [],
+      color: '#38bdf8',
+    });
+    stepGame(state, { x: 0, y: 0 }, 1 / 60);
+    expect(state.map.bossGateLocked).toBe(false);
+    expect(isWallTile(state.map, gate.tx, gate.ty)).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
-import { generateDungeon, tileCenterWorld } from '../core/dungeon';
-import { emitSound, pushNotification } from './effects';
+import { generateDungeon, TILE_SIZE, tileCenterWorld } from '../core/dungeon';
+import { emitSound, pushNotification, spawnParticles, triggerShake } from './effects';
 import { MAX_EQUIP_SLOTS } from './equipment';
 import { getLevelUpSkillPoints, grantExpAndCheckLevelUp } from './leveling';
 import {
@@ -40,7 +40,7 @@ import {
   SCOUT_SUMMON_MAX_PLAYER_DIST,
   stepEnemies,
 } from './steps/enemies';
-import { stepPickupsAndFx } from './steps/pickups';
+import { stepAmbientEffects, stepPickupsAndFx } from './steps/pickups';
 import { revealAroundPlayer, stepPlayerAndInteractables } from './steps/player';
 import { RICOCHET_DISC_LOOP_RADIUS, stepProjectiles } from './steps/projectiles';
 import type { GameState, GameStatus, Vec2 } from './types';
@@ -217,6 +217,8 @@ export function advanceToNextFloor(state: GameState): void {
   state.fountainUsed = false;
   state.nextEntityId = populated.nextId;
   state.floorBannerTimer = 2.2;
+  state.bossIntroTriggered = false;
+  state.bossIntro = undefined;
   emitSound(state, 'floor_clear');
 
   if (state.floor === 11 && state.stats.clearTime10F === undefined) {
@@ -273,6 +275,60 @@ export function toggleSkillTree(state: GameState): void {
   }
 }
 
+const BOSS_INTRO_DURATION_SEC = 1.6;
+
+function tryTriggerBossIntro(state: GameState): boolean {
+  if (state.bossIntroTriggered) return false;
+  const { map, player } = state;
+  if (map.bossRoomId === undefined) return false;
+  const bossRoom = map.rooms.find((r) => r.id === map.bossRoomId);
+  if (!bossRoom) return false;
+
+  const boss = state.enemies.find((e) => e.hp > 0 && (e.isGrandBoss || e.isRoomBoss));
+  if (!boss) return false;
+
+  const ptx = Math.floor(player.x / TILE_SIZE);
+  const pty = Math.floor(player.y / TILE_SIZE);
+  const insideMargin =
+    ptx >= bossRoom.x + 1 &&
+    ptx <= bossRoom.x + bossRoom.w - 2 &&
+    pty >= bossRoom.y + 1 &&
+    pty <= bossRoom.y + bossRoom.h - 2;
+  if (!insideMargin) return false;
+
+  const isGrand = Boolean(boss.isGrandBoss);
+  state.bossIntroTriggered = true;
+  map.bossGateLocked = true;
+  state.bossIntro = {
+    bossId: boss.id,
+    kind: isGrand ? 'grand' : 'guardian',
+    timer: BOSS_INTRO_DURATION_SEC,
+    duration: BOSS_INTRO_DURATION_SEC,
+    targetX: boss.x,
+    targetY: boss.y,
+  };
+
+  boss.awake = true;
+  for (const e of state.enemies) {
+    if (e.isStairsGuard) e.awake = true;
+  }
+
+  emitSound(state, 'boss_intro');
+  emitSound(state, 'gate_lock');
+  triggerShake(state, isGrand ? 7 : 5, 0.35);
+  spawnParticles(state, boss.x, boss.y, isGrand ? '#f43f5e' : '#f59e0b', isGrand ? 22 : 16, 55, 190, 3.2, 0.55);
+  state.visualFx.push({
+    kind: 'pulse',
+    x: boss.x,
+    y: boss.y,
+    radius: isGrand ? 115 : 85,
+    color: isGrand ? '#f43f5e' : '#f59e0b',
+    life: 0.75,
+    maxLife: 0.75,
+  });
+  return true;
+}
+
 /**
  * Advances the simulation by dt seconds.
  * Pure domain update: decoupled from DOM/Canvas for deterministic Vitest verification.
@@ -281,6 +337,15 @@ export function stepGame(state: GameState, rawInput: Vec2, dt: number): void {
   if (state.status !== 'playing' || dt <= 0) return;
 
   const clampedDt = Math.min(dt, 0.05);
+  if (state.bossIntro && state.bossIntro.timer > 0) {
+    state.bossIntro.timer = Math.max(0, state.bossIntro.timer - clampedDt);
+    stepAmbientEffects(state, clampedDt);
+    if (state.bossIntro.timer <= 0) {
+      state.bossIntro = undefined;
+    }
+    return;
+  }
+
   state.stats.elapsedPlayTime = (state.stats.elapsedPlayTime ?? 0) + clampedDt;
   const { player } = state;
   const mods = computeSkillModifiers(player.skillLevels);
@@ -341,6 +406,10 @@ export function stepGame(state: GameState, rawInput: Vec2, dt: number): void {
       acquireEquipment,
     })
   ) {
+    return;
+  }
+
+  if (tryTriggerBossIntro(state)) {
     return;
   }
 

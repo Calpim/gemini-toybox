@@ -177,7 +177,7 @@ export function populateFloor(
     const lvScale = 1 + Math.max(0, playerLevel - 1) * 0.16;
     grandBoss.maxHp = Math.round(grandBoss.maxHp * 2.5 * lvScale);
     grandBoss.hp = grandBoss.maxHp;
-    grandBoss.radius += 8;
+    grandBoss.radius = 35;
     grandBoss.speed = Math.max(58, Math.round(grandBoss.speed * 1.15));
     grandBoss.damage = Math.round(grandBoss.damage * 1.35);
     grandBoss.isRoomBoss = true;

@@ -112,14 +112,15 @@ export function handleEnemyDeath(
   }
   state.enemies.splice(index, 1);
   if (wasRoomBoss && deps.getStairsLockCount(state) === 0) {
+    map.bossGateLocked = false;
     const stairsWorld = tileCenterWorld(map.stairsTile.tx, map.stairsTile.ty);
     emitSound(state, 'stairs_unlock');
     pushNotification(
       state,
       'info',
       wasGrandBoss
-        ? `🏆 階層ボス撃破！階段から先（${state.floor + 1}F）へ進める！`
-        : '🔓 中ボス撃破！階段の封印が解けた！',
+        ? `🏆 階層ボス撃破！奥の階段から先（${state.floor + 1}F）へ進める！`
+        : '🔓 中ボス撃破！部屋の封印と階段のロックが解けた！',
       '#22d3ee',
       3.2,
     );
