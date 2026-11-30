@@ -125,6 +125,33 @@ function drawBossPhaseAura(ctx: CanvasRenderingContext2D, enemy: EnemyState, now
   ctx.restore();
 }
 
+function drawEnemyDashTelegraph(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec: number): void {
+  if ((enemy.dashState !== 'windup' && enemy.dashState !== 'turn_windup') || !enemy.dashDir) return;
+  const dashDurationPreview = enemy.isRoomBoss ? (enemy.isGrandBoss ? 0.62 : 0.55) : NORMAL_DASH_DURATION_SEC;
+  const dashPreviewLen = (enemy.dashSpeed ?? (enemy.isRoomBoss ? 480 : NORMAL_DASH_SPEED)) * dashDurationPreview;
+  const tx = enemy.dashDir.x * dashPreviewLen;
+  const ty = enemy.dashDir.y * dashPreviewLen;
+  const blink = 0.55 + 0.45 * Math.sin(nowSec * 28);
+  ctx.save();
+  ctx.strokeStyle = `rgba(244, 63, 94, ${0.42 * blink})`;
+  ctx.lineWidth = enemy.radius * 1.85;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(tx, ty);
+  ctx.stroke();
+
+  ctx.strokeStyle = `rgba(254, 205, 211, ${0.88 * blink})`;
+  ctx.lineWidth = 2;
+  setLineDashSafe(ctx, [6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(tx, ty);
+  ctx.stroke();
+  setLineDashSafe(ctx, []);
+  ctx.restore();
+}
+
 function drawEnemyBody(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec: number): void {
   const kind = enemy.kind ?? 'normal';
   const flash = enemy.hitFlash > 0;
@@ -178,31 +205,8 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec:
     ctx.stroke();
   }
 
-  if (enemy.dashState === 'windup' && enemy.dashDir) {
-    const dashDurationPreview = enemy.isRoomBoss ? (enemy.isGrandBoss ? 0.62 : 0.55) : NORMAL_DASH_DURATION_SEC;
-    const dashPreviewLen = (enemy.dashSpeed ?? (enemy.isRoomBoss ? 480 : NORMAL_DASH_SPEED)) * dashDurationPreview;
-    const tx = enemy.dashDir.x * dashPreviewLen;
-    const ty = enemy.dashDir.y * dashPreviewLen;
-    const blink = 0.55 + 0.45 * Math.sin(nowSec * 28);
-    ctx.save();
-    ctx.strokeStyle = `rgba(244, 63, 94, ${0.42 * blink})`;
-    ctx.lineWidth = enemy.radius * 1.85;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-
-    ctx.strokeStyle = `rgba(254, 205, 211, ${0.88 * blink})`;
-    ctx.lineWidth = 2;
-    setLineDashSafe(ctx, [6, 5]);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(tx, ty);
-    ctx.stroke();
-    setLineDashSafe(ctx, []);
-    ctx.restore();
-  } else if (enemy.dashState === 'dashing') {
+  drawEnemyDashTelegraph(ctx, enemy, nowSec);
+  if (enemy.dashState === 'dashing') {
     ctx.strokeStyle = 'rgba(226, 232, 240, 0.92)';
     ctx.lineWidth = enemy.isRoomBoss ? 5 : 3.5;
     ctx.beginPath();

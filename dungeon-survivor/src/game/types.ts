@@ -93,7 +93,7 @@ export interface EnemyState {
   isGrandBoss?: boolean;
   bossPhase?: 1 | 2 | 3;
   bossPatternIndex?: number;
-  dashState?: 'none' | 'windup' | 'dashing' | 'recovering';
+  dashState?: 'none' | 'windup' | 'dashing' | 'turn_windup' | 'recovering';
   dashTimer?: number;
   dashCooldown?: number;
   dashDir?: Vec2;
@@ -191,6 +191,7 @@ export interface BossLaserState {
   windup: number;
   duration: number;
   hitPlayer: boolean;
+  spawnAfterglow?: boolean;
 }
 
 export interface ChestState {
