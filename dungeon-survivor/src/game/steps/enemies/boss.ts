@@ -367,7 +367,7 @@ export function stepBossBehavior(
           duration: mortarDuration,
         });
       }
-      enemy.mortarCooldown = isGrand ? 2.6 : 2.6;
+      enemy.mortarCooldown = 2.6;
     }
   }
 
@@ -512,7 +512,6 @@ export function stepBossBehavior(
           enemy.dashTimer = isGrand ? 0.55 : 0.58;
           enemy.dashDir = { x: Math.cos(dashAngle), y: Math.sin(dashAngle) };
           enemy.dashSpeed = isGrand ? 540 : 480;
-          enemy.dashBouncesLeft = isGrand ? 1 : 0;
         }
         enemy.bossPatternIndex = (pattern + 1) % 4;
         const baseCd = isGrand ? 1.35 : 1.5;

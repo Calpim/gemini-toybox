@@ -100,7 +100,6 @@ export interface EnemyState {
   dashSpeed?: number;
   dashBouncesLeft?: number;
   dashTurnsLeft?: number;
-  dashTurnTimer?: number;
   mortarCooldown?: number;
 }
 

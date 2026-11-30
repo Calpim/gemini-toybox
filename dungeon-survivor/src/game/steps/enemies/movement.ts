@@ -24,6 +24,7 @@ export function stepEnemyMovement(
   getBfsDist: () => Int32Array,
 ): void {
   const { player, map } = state;
+  const ignoreBossGate = canEnemyPassBossGate(map, enemy.x, enemy.y);
   const isDashLocked =
     enemy.dashState === 'windup' ||
     enemy.dashState === 'dashing' ||
@@ -34,7 +35,7 @@ export function stepEnemyMovement(
     let steerX = player.x;
     let steerY = player.y;
     if (!hasClearCorridorPath(enemy.x, enemy.y, player.x, player.y, enemy.radius, map)) {
-      const waypoint = findBfsSteerTarget(enemy, player, map, getBfsDist());
+      const waypoint = findBfsSteerTarget(enemy, player, map, getBfsDist(), ignoreBossGate);
       steerX = waypoint.x;
       steerY = waypoint.y;
     }
@@ -65,7 +66,7 @@ export function stepEnemyMovement(
       }
     } else if (enemy.kind === 'scout') {
       if (distToPlayer < SCOUT_KEEP_DIST) {
-        const fleeTarget = findScoutFleeTarget(enemy, player, map, getBfsDist());
+        const fleeTarget = findScoutFleeTarget(enemy, player, map, getBfsDist(), ignoreBossGate);
         const fdx = fleeTarget.x - enemy.x;
         const fdy = fleeTarget.y - enemy.y;
         const fDist = Math.hypot(fdx, fdy);
@@ -81,7 +82,7 @@ export function stepEnemyMovement(
         let ty = nx * dirSign;
         const probeTx = Math.floor((enemy.x + tx * (TILE_SIZE * 0.7)) / TILE_SIZE);
         const probeTy = Math.floor((enemy.y + ty * (TILE_SIZE * 0.7)) / TILE_SIZE);
-        if (isWallTile(map, probeTx, probeTy)) {
+        if (isWallTile(map, probeTx, probeTy, ignoreBossGate)) {
           dirSign = -dirSign;
           tx = -ny * dirSign;
           ty = nx * dirSign;
@@ -113,7 +114,7 @@ export function stepEnemyMovement(
       enemy.y + moveY * clampedDt,
       enemy.radius,
       map,
-      canEnemyPassBossGate(map, enemy.x, enemy.y),
+      ignoreBossGate,
     );
     enemy.x = resolved.x;
     enemy.y = resolved.y;
