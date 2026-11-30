@@ -289,7 +289,7 @@ function finishBossDashSegment(state: GameState, enemy: EnemyState, isGrand: boo
   if ((enemy.dashTurnsLeft ?? 0) > 0) {
     enemy.dashTurnsLeft = (enemy.dashTurnsLeft ?? 1) - 1;
     enemy.dashState = 'turn_windup';
-    enemy.dashTimer = 0.42;
+    enemy.dashTimer = 0.58;
     triggerShake(state, 3.2, 0.12);
     spawnParticles(state, enemy.x, enemy.y, '#fbbf24', 10, 50, 150, 2.8, 0.28);
     return;
@@ -299,13 +299,13 @@ function finishBossDashSegment(state: GameState, enemy: EnemyState, isGrand: boo
 }
 
 function sweepBossTurnAim(enemy: EnemyState, player: GameState['player'], clampedDt: number): void {
-  if (!enemy.dashDir || (enemy.dashTimer ?? 0) <= 0.12) return;
+  if (!enemy.dashDir || (enemy.dashTimer ?? 0) <= 0.14) return;
   const curAngle = Math.atan2(enemy.dashDir.y, enemy.dashDir.x);
   const targetAngle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
   let diff = targetAngle - curAngle;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  const maxStep = 11 * clampedDt;
+  const maxStep = 6.2 * clampedDt;
   const nextAngle = Math.abs(diff) <= maxStep ? targetAngle : curAngle + Math.sign(diff) * maxStep;
   enemy.dashDir = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) };
 }
@@ -379,8 +379,13 @@ export function stepBossBehavior(
     }
     if ((enemy.dashTimer ?? 0) <= 0) {
       enemy.dashState = 'dashing';
-      enemy.dashTimer = isTurnResume ? (isGrand ? 0.65 : 0.56) : isGrand ? 0.72 : 0.62;
-      if (!isTurnResume) {
+      if (isTurnResume) {
+        const followSpeed = Math.round((isGrand ? 540 : 480) * 1.15);
+        enemy.dashSpeed = followSpeed;
+        enemy.dashTimer = Math.max(0.45, Math.min(1.15, (distToPlayer + 80) / followSpeed));
+      } else {
+        enemy.dashSpeed = isGrand ? 540 : 480;
+        enemy.dashTimer = isGrand ? 0.72 : 0.62;
         initBossDashModifiers(enemy, isGrand);
       }
       emitSound(state, 'boss_dash');
