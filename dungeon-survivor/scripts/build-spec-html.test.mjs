@@ -20,6 +20,7 @@ import {
   parseParameters,
   parseStateTransitions,
   renderHtml,
+  renderInlineCodeText,
   resolveDecisionAddendums,
   validateExtendedSpecs,
   validateInvariantTests,
@@ -741,9 +742,25 @@ stateDiagram-v2
     }
   });
 
-  it('detects raw backticks and raw ** outside code tags while ignoring code spans (sensitivity test)', () => {
+  it('renders inline code and bold safely including nested code in bold and XSS escaping', () => {
+    assert.equal(
+      renderInlineCodeText('`PRM-01` と **強調**'),
+      '<code class="inline-code">PRM-01</code> と <strong>強調</strong>',
+    );
+    assert.equal(renderInlineCodeText('`a ** b`'), '<code class="inline-code">a ** b</code>');
+    assert.equal(
+      renderInlineCodeText('**重要: `PRM-01` と a * b を参照**'),
+      '<strong>重要: <code class="inline-code">PRM-01</code> と a * b を参照</strong>',
+    );
+    assert.equal(
+      renderInlineCodeText('<script>alert(1)</script> `<b>x</b>` **<u>y</u>**'),
+      '&lt;script&gt;alert(1)&lt;/script&gt; <code class="inline-code">&lt;b&gt;x&lt;/b&gt;</code> <strong>&lt;u&gt;y&lt;/u&gt;</strong>',
+    );
+  });
+
+  it('detects raw backticks and raw ** outside code tags while ignoring code, pre, script, and style tags (sensitivity test)', () => {
     const cleanHtml =
-      '<p>正常文: <code class="inline-code">a ** b</code> と <code class="inline-code">`x`</code> と <strong>太字</strong></p>';
+      '<style>.x{content:"`**`"}</style><script>const s="`**`";</script><pre>`block` **bold**</pre><p>正常文: <code class="inline-code">a ** b</code> と <code class="inline-code">`x`</code> と <strong>太字</strong></p>';
     const cleanResult = validateNoRawMarkdown(cleanHtml);
     assert.equal(cleanResult.rawBacktickCount, 0);
     assert.equal(cleanResult.rawBoldCount, 0);

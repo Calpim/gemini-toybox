@@ -76,17 +76,20 @@ function renderRefLinks(refs) {
     .join('')}</div>`;
 }
 
-function renderInlineCodeText(text) {
+export function renderInlineCodeText(text) {
   const escaped = escapeHtml(text || '');
-  return escaped
-    .split(/(`[^`]+`)/g)
-    .map((part) => {
-      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-        return `<code class="inline-code">${part.slice(1, -1)}</code>`;
-      }
-      return part.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
-    })
-    .join('');
+  let tokenPrefix = '@@SPEC_CODE_';
+  while (escaped.includes(tokenPrefix)) {
+    tokenPrefix += '_';
+  }
+  const codeTokens = [];
+  const withPlaceholders = escaped.replace(/`([^`]+)`/g, (_, code) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code class="inline-code">${code}</code>`);
+    return `${tokenPrefix}${idx}@@`;
+  });
+  const withBold = withPlaceholders.replace(/\*\*((?:(?!\*\*)[^\n])+?)\*\*/g, '<strong>$1</strong>');
+  return withBold.replaceAll(new RegExp(`${tokenPrefix}(\\d+)@@`, 'g'), (_, idx) => codeTokens[Number(idx)]);
 }
 
 function renderGlossarySection(glossary) {
@@ -315,7 +318,7 @@ function renderStateTransitionsSection(stateTransitions) {
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td>${renderInlineCodeText(item.from)}</td>
         <td>${renderInlineCodeText(item.trigger)}</td>
-        <td>${item.isUndefined ? `<span class="undef-label">${escapeHtml(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
+        <td>${item.isUndefined ? `<span class="undef-label">${renderInlineCodeText(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.note ? `<div class="note-text">${renderInlineCodeText(item.note)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
@@ -499,7 +502,7 @@ function renderTraceCards(bizScenarios) {
             <div class="id-group">
               <span class="id-tag id-biz">${escapeHtml(biz.id)}</span>
               <span class="meta-file">${escapeHtml(biz.fileName)}</span>
-              <span class="meta-feature">${escapeHtml(biz.featureName)}</span>
+              <span class="meta-feature">${renderInlineCodeText(biz.featureName)}</span>
             </div>
             ${renderStatusBadge(biz.status, biz.statusOrigin)}
           </div>
@@ -537,7 +540,7 @@ function renderOverviewPanels(disputedTerms, undefinedTransitions) {
                   (t) => `<li class="dash-item" data-status="${escapeHtml(t.status)}">
                     <div class="dash-item-head">
                       <a class="id-anchor" href="#${escapeHtml(t.id)}">${escapeHtml(t.id)}</a>
-                      <strong>${escapeHtml(t.term)}</strong>
+                      <strong>${renderInlineCodeText(t.term)}</strong>
                       ${renderStatusBadge(t.status)}
                     </div>
                     <div class="dash-item-desc">${renderInlineCodeText(t.definition)}</div>
@@ -564,7 +567,7 @@ function renderOverviewPanels(disputedTerms, undefinedTransitions) {
                   (tr) => `<li class="dash-item" data-status="${escapeHtml(tr.status)}">
                     <div class="dash-item-head">
                       <a class="id-anchor" href="#${escapeHtml(tr.id)}">${escapeHtml(tr.id)}</a>
-                      <span class="trans-chain">${renderInlineCodeText(tr.from)} → ${renderInlineCodeText(tr.trigger)} → <span class="undef-label">${escapeHtml(tr.to)}</span></span>
+                      <span class="trans-chain">${renderInlineCodeText(tr.from)} → ${renderInlineCodeText(tr.trigger)} → <span class="undef-label">${renderInlineCodeText(tr.to)}</span></span>
                       ${renderStatusBadge(tr.status)}
                     </div>
                     ${tr.note ? `<div class="dash-item-desc">${renderInlineCodeText(tr.note)}</div>` : ''}
