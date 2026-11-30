@@ -333,9 +333,10 @@ describe('Game simulation engine (core loop, floor progression, and vision)', ()
     expect(state.soundEvents).toContain('boss_intro');
     expect(state.soundEvents).toContain('gate_lock');
 
-    // Gate tiles act as walls while locked
+    // Gate tiles act as walls while locked (player/projectiles blocked; outside enemies can enter, inside enemies cannot leave)
     const gate = mustDefined(state.map.bossGateTiles?.[0], 'gateTile');
     expect(isWallTile(state.map, gate.tx, gate.ty)).toBe(true);
+    expect(isWallTile(state.map, gate.tx, gate.ty, true)).toBe(false);
 
     // During cinematic intro, player position is frozen
     const pxBefore = state.player.x;

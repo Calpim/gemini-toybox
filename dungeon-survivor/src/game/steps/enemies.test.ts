@@ -797,7 +797,7 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     expect(guardian.dashState).toBe('windup');
     expect(guardian.attackCooldown).toBeCloseTo(1.2, 2);
     let sawTurnWindup = false;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 32; i++) {
       stepGame(gState, { x: 0, y: 0 }, 0.05);
       if (guardian.dashState === 'turn_windup') sawTurnWindup = true;
     }
@@ -837,19 +837,22 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     expect(bState.bossLasers).toHaveLength(0);
     expect(bState.enemyProjectiles.length).toBeGreaterThanOrEqual(4);
 
-    // Right-angle brake-telegraphed turn dash during Phase 2
+    // Charge-dash combo during Phase 2: runs straight to end, fires landing burst, enters turn_windup re-aim, then recovers
     boss.bossPatternIndex = 3;
     boss.attackCooldown = 0.01;
     stepGame(bState, { x: 0, y: 0 }, 0.02);
     const initialDir = { ...mustDefined(boss.dashDir) };
+    // Move player sideways so re-aim direction differs clearly
+    bState.player.x = boss.x;
+    bState.player.y = boss.y + 180;
     let bossSawTurnWindup = false;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 32; i++) {
       stepGame(bState, { x: 0, y: 0 }, 0.05);
       if (boss.dashState === 'turn_windup') bossSawTurnWindup = true;
     }
     expect(bossSawTurnWindup).toBe(true);
     const turnedDir = mustDefined(boss.dashDir);
-    expect(Math.abs(initialDir.x * turnedDir.x + initialDir.y * turnedDir.y)).toBeLessThan(0.1);
+    expect(Math.hypot(turnedDir.x - initialDir.x, turnedDir.y - initialDir.y)).toBeGreaterThan(0.2);
 
     // 3. Grand Boss direct jump from >50% to <=25% goes straight to Phase 3 (3 lasers + 2 cross mortars)
     const b3State = createGameState({ seed: 9303, startFloor: 10 });

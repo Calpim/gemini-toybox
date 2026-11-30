@@ -256,34 +256,49 @@ function initBossDashModifiers(enemy: EnemyState, isGrand: boolean): void {
   if (isGrand) {
     enemy.dashBouncesLeft = phase >= 3 ? 1 : 0;
     enemy.dashTurnsLeft = phase >= 3 ? 2 : phase === 2 ? 1 : 0;
-    enemy.dashTurnTimer = phase >= 3 ? 0.26 : 0.28;
   } else {
     enemy.dashBouncesLeft = 0;
     enemy.dashTurnsLeft = phase >= 2 ? 1 : 0;
-    enemy.dashTurnTimer = 0.3;
   }
 }
 
-function tryBossRightAngleTurn(state: GameState, enemy: EnemyState, clampedDt: number): boolean {
-  if ((enemy.dashTurnsLeft ?? 0) <= 0 || !enemy.dashDir) return false;
-  enemy.dashTurnTimer = Math.max(0, (enemy.dashTurnTimer ?? 0) - clampedDt);
-  if ((enemy.dashTurnTimer ?? 0) > 0) return false;
-
+function spawnDashLandingBurst(state: GameState, enemy: EnemyState, isGrand: boolean): void {
   const { player } = state;
-  const dx = enemy.dashDir.x;
-  const dy = enemy.dashDir.y;
-  const toPx = player.x - enemy.x;
-  const toPy = player.y - enemy.y;
-  // Choose ±90 degree turn that points toward player, then pause with telegraph
-  const dotLeft = -dy * toPx + dx * toPy;
-  const dotRight = dy * toPx - dx * toPy;
-  enemy.dashDir = dotLeft >= dotRight ? { x: -dy, y: dx } : { x: dy, y: -dx };
-  enemy.dashTurnsLeft = (enemy.dashTurnsLeft ?? 1) - 1;
-  enemy.dashState = 'turn_windup';
-  enemy.dashTimer = (enemy.bossPhase ?? 1) >= 3 ? 0.28 : 0.32;
-  triggerShake(state, 3, 0.1);
-  spawnParticles(state, enemy.x, enemy.y, '#fbbf24', 10, 50, 150, 2.8, 0.28);
-  return true;
+  const burstCount = isGrand ? 8 : 4;
+  const burstSpd = isGrand ? 195 : 170;
+  const baseBurstAngle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  for (let k = 0; k < burstCount; k++) {
+    const ba = baseBurstAngle + (k * Math.PI * 2) / burstCount;
+    state.enemyProjectiles.push({
+      id: state.nextEntityId++,
+      x: enemy.x,
+      y: enemy.y,
+      vx: Math.cos(ba) * burstSpd,
+      vy: Math.sin(ba) * burstSpd,
+      radius: 5.5,
+      damage: Math.round(enemy.damage * 0.78),
+      life: 1.7,
+      pierceDefense: false,
+      color: '#f97316',
+    });
+  }
+}
+
+function finishBossDashSegment(state: GameState, enemy: EnemyState, isGrand: boolean): void {
+  spawnDashLandingBurst(state, enemy, isGrand);
+  if ((enemy.dashTurnsLeft ?? 0) > 0) {
+    const { player } = state;
+    const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    enemy.dashDir = { x: Math.cos(angle), y: Math.sin(angle) };
+    enemy.dashTurnsLeft = (enemy.dashTurnsLeft ?? 1) - 1;
+    enemy.dashState = 'turn_windup';
+    enemy.dashTimer = 0.42;
+    triggerShake(state, 3.2, 0.12);
+    spawnParticles(state, enemy.x, enemy.y, '#fbbf24', 10, 50, 150, 2.8, 0.28);
+    return;
+  }
+  enemy.dashState = 'recovering';
+  enemy.dashTimer = isGrand ? 1.5 : 1.15;
 }
 
 export function stepBossBehavior(
@@ -352,18 +367,13 @@ export function stepBossBehavior(
     enemy.dashTimer = Math.max(0, (enemy.dashTimer ?? 0) - clampedDt);
     if ((enemy.dashTimer ?? 0) <= 0) {
       enemy.dashState = 'dashing';
-      enemy.dashTimer = isTurnResume ? 0.38 : isGrand ? 0.72 : 0.62;
-      if (isTurnResume) {
-        enemy.dashTurnTimer = phase >= 3 ? 0.26 : 0.28;
-      } else {
+      enemy.dashTimer = isTurnResume ? (isGrand ? 0.65 : 0.56) : isGrand ? 0.72 : 0.62;
+      if (!isTurnResume) {
         initBossDashModifiers(enemy, isGrand);
       }
       emitSound(state, 'boss_dash');
     }
   } else if (enemy.dashState === 'dashing' && enemy.dashDir) {
-    if (tryBossRightAngleTurn(state, enemy, clampedDt)) {
-      return;
-    }
     const dashSpd = enemy.dashSpeed ?? (isGrand ? 540 : 480);
     const stepDist = dashSpd * clampedDt;
     const resolvedDash = resolveCircleGridCollision(
@@ -403,26 +413,7 @@ export function stepBossBehavior(
     }
 
     if (endedDash) {
-      enemy.dashState = 'recovering';
-      enemy.dashTimer = isGrand ? 1.05 : 0.75;
-      const burstCount = isGrand ? 8 : 4;
-      const burstSpd = isGrand ? 195 : 170;
-      const baseBurstAngle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-      for (let k = 0; k < burstCount; k++) {
-        const ba = baseBurstAngle + (k * Math.PI * 2) / burstCount;
-        state.enemyProjectiles.push({
-          id: state.nextEntityId++,
-          x: enemy.x,
-          y: enemy.y,
-          vx: Math.cos(ba) * burstSpd,
-          vy: Math.sin(ba) * burstSpd,
-          radius: 5.5,
-          damage: Math.round(enemy.damage * 0.78),
-          life: 1.7,
-          pierceDefense: false,
-          color: '#f97316',
-        });
-      }
+      finishBossDashSegment(state, enemy, isGrand);
     }
   } else if (enemy.dashState === 'recovering') {
     enemy.dashTimer = Math.max(0, (enemy.dashTimer ?? 0) - clampedDt);

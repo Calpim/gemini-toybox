@@ -73,8 +73,8 @@ export function isBossGateTile(map: Pick<DungeonMap, 'bossGateTiles'>, tx: numbe
   return false;
 }
 
-export function isWallTile(map: DungeonMap, tx: number, ty: number): boolean {
-  if (map.bossGateLocked && isBossGateTile(map, tx, ty)) {
+export function isWallTile(map: DungeonMap, tx: number, ty: number, ignoreBossGate = false): boolean {
+  if (!ignoreBossGate && map.bossGateLocked && isBossGateTile(map, tx, ty)) {
     return true;
   }
   return getTile(map, tx, ty) === 'wall';
