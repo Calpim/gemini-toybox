@@ -142,10 +142,10 @@ export const SKILL_TREE_NODES: readonly SkillNodeDef[] = [
     tier: 2,
     name: '電磁リパルサー',
     requires: 'def_sensor',
-    tagline: '接近した敵を衝撃波で押し返す',
-    description: '接近敵を緊急ノックバック（低威力・長めCDで危機回避寄り）',
+    tagline: '衝撃波で押し返し＋短時間EMPスタン',
+    description: '接近敵を38pxノックバック＋0.6s EMPスタン（低威力・長めCDで危機回避＆足止め）',
     detailNote:
-      '視線内の周囲敵へ緊急電磁パルスを放ち、ダメージ＋38pxノックバックを与えます（ボス・固定砲台はノックバック無効）。',
+      '視線内の周囲敵へ緊急電磁パルスを放ち、ダメージ＋38pxノックバック＋0.6sスタン（移動・攻撃停止）を与えます（固定砲台はノックバック無効・スタン有効、通常敵の突進予兆/突進中とボスは両方無効）。',
   },
   {
     id: 'def_aegis',

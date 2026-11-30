@@ -28,6 +28,69 @@ export {
 export { getActiveBossLaserWidth } from './enemies/boss';
 export type { EnemiesStepDeps } from './enemies/lifecycle';
 
+function stepActiveEnemyAction(
+  state: GameState,
+  enemy: EnemyState,
+  enemyIndex: number,
+  orbitItem: EquippedItem | undefined,
+  etx: number,
+  ety: number,
+  ptx: number,
+  pty: number,
+  dx: number,
+  dy: number,
+  distToPlayer: number,
+  wasAwake: boolean,
+  playerRoom: ReturnType<typeof findRoomAtTile>,
+  clampedDt: number,
+  rng: ReturnType<typeof createRng>,
+  alertSpawns: EnemyState[],
+  getBfsDist: () => Int32Array,
+): void {
+  if ((enemy.stunTimer ?? 0) > 0) {
+    return;
+  }
+
+  // Scout archetype: patrol corridors/rooms freely while unalerted; on alert summon fast runners up to per-scout cap while in range
+  if (enemy.kind === 'scout') {
+    stepScoutBehavior({
+      state,
+      enemy,
+      etx,
+      ety,
+      ptx,
+      pty,
+      distToPlayer,
+      playerRoom,
+      clampedDt,
+      rng,
+      alertSpawns,
+    });
+  }
+
+  // Normal enemy archetype: player-level-scaled weak ranged shot (prevents 1F bullet-hell while escalating later)
+  if ((!enemy.kind || enemy.kind === 'normal') && enemy.awake) {
+    stepNormalEnemyAttack(state, enemy, dx, dy, distToPlayer, wasAwake, clampedDt);
+  }
+
+  // Tank archetype: predictive parabolic mortar lobbing ground AoE zones with clear impact timing
+  if (enemy.kind === 'tank' && !enemy.isRoomBoss && enemy.awake) {
+    stepTankEnemyAttack(state, enemy, distToPlayer, playerRoom, wasAwake, clampedDt);
+  }
+
+  // Shooter archetype: stationary knockback-immune turret firing continuous rotating radial barrage once awake
+  if (enemy.kind === 'shooter' && enemy.awake) {
+    stepShooterEnemyAttack(state, enemy, distToPlayer, playerRoom, wasAwake, clampedDt, rng);
+  }
+
+  // Guardian / Grand Boss rotating patterns (ring, spread homing orbs, wall-bouncing shots, lead dash + burst) + independent mortar
+  if (enemy.isRoomBoss && enemy.awake) {
+    stepBossBehavior(state, enemy, dx, dy, distToPlayer, wasAwake, clampedDt, rng);
+  }
+
+  stepEnemyMovement(state, enemy, enemyIndex, orbitItem, distToPlayer, clampedDt, getBfsDist);
+}
+
 export function stepEnemies(
   state: GameState,
   mods: ComputedSkillModifiers,
@@ -65,6 +128,7 @@ export function stepEnemies(
     const wasAwake = enemy.awake;
     if (enemy.hitFlash > 0) enemy.hitFlash = Math.max(0, enemy.hitFlash - clampedDt);
     if (enemy.bitHitCooldown > 0) enemy.bitHitCooldown = Math.max(0, enemy.bitHitCooldown - clampedDt);
+    if ((enemy.stunTimer ?? 0) > 0) enemy.stunTimer = Math.max(0, (enemy.stunTimer ?? 0) - clampedDt);
     if ((enemy.alertCooldown ?? 0) > 0) {
       enemy.alertCooldown = Math.max(0, (enemy.alertCooldown ?? 0) - clampedDt);
     }
@@ -117,44 +181,25 @@ export function stepEnemies(
       continue;
     }
 
-    // Scout archetype: patrol corridors/rooms freely while unalerted; on alert summon fast runners up to per-scout cap while in range
-    if (enemy.kind === 'scout') {
-      stepScoutBehavior({
-        state,
-        enemy,
-        etx,
-        ety,
-        ptx,
-        pty,
-        distToPlayer,
-        playerRoom,
-        clampedDt,
-        rng,
-        alertSpawns,
-      });
-    }
-
-    // Normal enemy archetype: player-level-scaled weak ranged shot (prevents 1F bullet-hell while escalating later)
-    if ((!enemy.kind || enemy.kind === 'normal') && enemy.awake) {
-      stepNormalEnemyAttack(state, enemy, dx, dy, distToPlayer, wasAwake, clampedDt);
-    }
-
-    // Tank archetype: predictive parabolic mortar lobbing ground AoE zones with clear impact timing
-    if (enemy.kind === 'tank' && !enemy.isRoomBoss && enemy.awake) {
-      stepTankEnemyAttack(state, enemy, distToPlayer, playerRoom, wasAwake, clampedDt);
-    }
-
-    // Shooter archetype: stationary knockback-immune turret firing continuous rotating radial barrage once awake
-    if (enemy.kind === 'shooter' && enemy.awake) {
-      stepShooterEnemyAttack(state, enemy, distToPlayer, playerRoom, wasAwake, clampedDt, rng);
-    }
-
-    // Guardian / Grand Boss rotating patterns (ring, spread homing orbs, wall-bouncing shots, lead dash + burst) + independent mortar
-    if (enemy.isRoomBoss && enemy.awake) {
-      stepBossBehavior(state, enemy, dx, dy, distToPlayer, wasAwake, clampedDt, rng);
-    }
-
-    stepEnemyMovement(state, enemy, i, orbitItem, distToPlayer, clampedDt, getBfsDist);
+    stepActiveEnemyAction(
+      state,
+      enemy,
+      i,
+      orbitItem,
+      etx,
+      ety,
+      ptx,
+      pty,
+      dx,
+      dy,
+      distToPlayer,
+      wasAwake,
+      playerRoom,
+      clampedDt,
+      rng,
+      alertSpawns,
+      getBfsDist,
+    );
 
     // Contact damage to player
     if (handleEnemyContactWithPlayer(state, enemy, mods)) {

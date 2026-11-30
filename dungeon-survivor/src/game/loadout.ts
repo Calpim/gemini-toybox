@@ -1,4 +1,5 @@
 import { createRng } from '../core/rng';
+import { emitSound, pushNotification } from './effects';
 import {
   ALL_EQUIPMENT_IDS,
   clampEquipmentLevel,
@@ -17,23 +18,38 @@ import { grantExpAndCheckLevelUp } from './leveling';
 import { computeSkillModifiers } from './skillTree';
 import type { GameState, MainWeaponId, PlayerState, Vec2 } from './types';
 
-function applyScrapExpandStep(state: GameState, sourceLabel: string): void {
+export function tryConsumeScrapExpand(state: GameState, sourceLabel: string): boolean {
   const { player } = state;
   const mods = computeSkillModifiers(player.skillLevels);
-  const cost = getScrapExpandCost(player.maxEquipSlots, mods.scrapExpandDiscount);
-  player.scrapExpandProgress += 1;
-  if (player.scrapExpandProgress >= cost) {
+  let expanded = false;
+  while (player.maxEquipSlots < MAX_EQUIP_SLOTS_CAP) {
+    const cost = getScrapExpandCost(player.maxEquipSlots, mods.scrapExpandDiscount);
+    if (player.scrapExpandProgress < cost) {
+      break;
+    }
     player.scrapExpandProgress -= cost;
     player.maxEquipSlots = Math.min(MAX_EQUIP_SLOTS_CAP, player.maxEquipSlots + 1);
+    expanded = true;
     state.floatingTexts.push({
       x: player.x,
-      y: player.y - 26,
+      y: player.y - 42,
       text: `${sourceLabel} → SLOT EXPANDED! (${player.maxEquipSlots}/${MAX_EQUIP_SLOTS_CAP})`,
       color: '#34d399',
       life: 1.4,
       maxLife: 1.4,
     });
-  } else {
+    pushNotification(state, 'levelup', `装備枠拡張！ (${player.maxEquipSlots}/${MAX_EQUIP_SLOTS_CAP})`, '#34d399', 2.4);
+    emitSound(state, 'level_up');
+  }
+  return expanded;
+}
+
+function applyScrapExpandStep(state: GameState, sourceLabel: string): void {
+  const { player } = state;
+  player.scrapExpandProgress += 1;
+  if (!tryConsumeScrapExpand(state, sourceLabel)) {
+    const mods = computeSkillModifiers(player.skillLevels);
+    const cost = getScrapExpandCost(player.maxEquipSlots, mods.scrapExpandDiscount);
     state.floatingTexts.push({
       x: player.x,
       y: player.y - 26,

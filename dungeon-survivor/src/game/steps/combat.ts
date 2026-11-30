@@ -20,6 +20,53 @@ import type { GameState, MainWeaponId, PlayerState, Vec2 } from '../types';
 import { isEnemyVisibleToPlayer } from '../vision';
 import { damageEnemy, findNearestVisibleEnemy, triggerChainLightning } from './combatHelpers';
 
+export const REPULSOR_STUN_SEC = 0.6;
+
+function stepRepulsorPulse(state: GameState, mods: ComputedSkillModifiers): void {
+  const { player, map } = state;
+  if (!mods.hasRepulsor || player.repulsorCooldown > 0 || state.enemies.length === 0) {
+    return;
+  }
+  const pulseRange = Math.min(MAX_TARGET_RANGE, mods.repulsorRange * mods.rangeMult);
+  const nearby = state.enemies.filter(
+    (e) =>
+      isEnemyVisibleToPlayer(state, e) &&
+      Math.hypot(e.x - player.x, e.y - player.y) <= pulseRange &&
+      hasLineOfSight(player.x, player.y, e.x, e.y, map),
+  );
+  if (nearby.length === 0) {
+    return;
+  }
+  for (const e of nearby) {
+    const isDashActive = e.dashState === 'windup' || e.dashState === 'dashing';
+    const knockbackImmune = e.kind === 'shooter' || Boolean(e.isRoomBoss) || Boolean(e.isGrandBoss) || isDashActive;
+    const stunImmune = Boolean(e.isRoomBoss) || Boolean(e.isGrandBoss) || isDashActive;
+    if (!knockbackImmune) {
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const pushed = resolveCircleGridCollision(e.x + (dx / d) * 38, e.y + (dy / d) * 38, e.radius, map);
+      e.x = pushed.x;
+      e.y = pushed.y;
+    }
+    if (!stunImmune) {
+      e.stunTimer = Math.max(e.stunTimer ?? 0, REPULSOR_STUN_SEC);
+    }
+    damageEnemy(state, e, mods.repulsorDamage);
+  }
+  emitSound(state, 'parry');
+  state.visualFx.push({
+    kind: 'pulse',
+    x: player.x,
+    y: player.y,
+    radius: pulseRange,
+    color: '#60a5fa',
+    life: 0.25,
+    maxLife: 0.25,
+  });
+  player.repulsorCooldown = mods.repulsorCooldown;
+}
+
 export interface CombatBaseStats {
   weaponId: MainWeaponId;
   damage: number;
@@ -104,40 +151,7 @@ export function stepPlayerCombat(
   const { player, map } = state;
 
   // 4. Skill tree active modules: Repulsor Pulse (def_pulse)
-  if (mods.hasRepulsor && player.repulsorCooldown <= 0 && state.enemies.length > 0) {
-    const pulseRange = Math.min(MAX_TARGET_RANGE, mods.repulsorRange * mods.rangeMult);
-    const nearby = state.enemies.filter(
-      (e) =>
-        isEnemyVisibleToPlayer(state, e) &&
-        Math.hypot(e.x - player.x, e.y - player.y) <= pulseRange &&
-        hasLineOfSight(player.x, player.y, e.x, e.y, map),
-    );
-    if (nearby.length > 0) {
-      for (const e of nearby) {
-        const knockbackImmune = e.kind === 'shooter' || Boolean(e.isRoomBoss) || Boolean(e.isGrandBoss);
-        if (!knockbackImmune) {
-          const dx = e.x - player.x;
-          const dy = e.y - player.y;
-          const d = Math.max(1, Math.hypot(dx, dy));
-          const pushed = resolveCircleGridCollision(e.x + (dx / d) * 38, e.y + (dy / d) * 38, e.radius, map);
-          e.x = pushed.x;
-          e.y = pushed.y;
-        }
-        damageEnemy(state, e, mods.repulsorDamage);
-      }
-      emitSound(state, 'parry');
-      state.visualFx.push({
-        kind: 'pulse',
-        x: player.x,
-        y: player.y,
-        radius: pulseRange,
-        color: '#60a5fa',
-        life: 0.25,
-        maxLife: 0.25,
-      });
-      player.repulsorCooldown = mods.repulsorCooldown;
-    }
-  }
+  stepRepulsorPulse(state, mods);
 
   // 4.4. Process queued delayed spiral burst pairs
   if (player.pendingMainBursts && player.pendingMainBursts.length > 0) {

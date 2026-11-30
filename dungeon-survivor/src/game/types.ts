@@ -79,6 +79,7 @@ export interface EnemyState {
   awake: boolean;
   hitFlash: number;
   bitHitCooldown: number;
+  stunTimer?: number;
   attackCooldown?: number;
   alertCooldown?: number;
   spawnDelay?: number;
