@@ -361,9 +361,17 @@ stateDiagram-v2
 
     // 5. Formula charts + numeric fallback tables exist ONLY inside #sec-formulas
     const chartsActual = buildFormulaChartsData(extended.parameters);
+    const expChart = chartsActual.find((c) => c.id === 'chart-exp-curve');
     const coreChart = chartsActual.find((c) => c.id === 'chart-core-shot');
     const skillChart = chartsActual.find((c) => c.id === 'chart-skill-curve');
-    assert.ok(coreChart && skillChart);
+    assert.ok(expChart && coreChart && skillChart);
+    assert.equal(expChart.rows.length, 25);
+    assert.equal(expChart.rows[0].lv, 1);
+    assert.equal(expChart.rows[0].expToNext, 25);
+    assert.equal(expChart.rows[15].lv, 16);
+    assert.equal(expChart.rows[15].expToNext, expChart.rows[14].expToNext + 220);
+    assert.equal(expChart.rows[24].lv, 25);
+    assert.equal(expChart.rows[24].expToNext, expChart.rows[14].expToNext + 220 * 10);
     assert.equal(coreChart.rows[0].damage, 14);
     assert.equal(coreChart.rows[0].cooldown, 0.58);
     assert.equal(coreChart.rows[0].range, 180);
