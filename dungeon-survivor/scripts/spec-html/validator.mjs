@@ -284,3 +284,37 @@ export function validateSymbolRefs(projectRoot, options = {}) {
     brokenSymbolRefs,
   };
 }
+
+export function validateNoRawMarkdown(html) {
+  const source = String(html || '');
+  const stripped = source
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, ' ')
+    .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+
+  const collectSamples = (regex) => {
+    const samples = [];
+    let count = 0;
+    for (const m of stripped.matchAll(regex)) {
+      count += 1;
+      if (samples.length < 10) {
+        const start = Math.max(0, m.index - 20);
+        const end = Math.min(stripped.length, m.index + m[0].length + 20);
+        samples.push(stripped.slice(start, end).replace(/\s+/g, ' ').trim());
+      }
+    }
+    return { count, samples };
+  };
+
+  const backticks = collectSamples(/`/g);
+  const bolds = collectSamples(/\*\*/g);
+
+  return {
+    rawBacktickCount: backticks.count,
+    rawBoldCount: bolds.count,
+    backtickSamples: backticks.samples,
+    boldSamples: bolds.samples,
+  };
+}

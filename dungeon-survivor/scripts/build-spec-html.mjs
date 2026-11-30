@@ -14,6 +14,7 @@ import {
   validateExtendedSpecs,
   validateInvariantTests,
   validateNoLineNumberRefs,
+  validateNoRawMarkdown,
   validateSymbolRefs,
 } from './spec-html/validator.mjs';
 
@@ -43,11 +44,12 @@ export {
   parseStatusOrigin,
   resolveDecisionAddendums,
 } from './spec-html/parser.mjs';
-export { renderHtml } from './spec-html/renderer.mjs';
+export { renderHtml, renderInlineCodeText } from './spec-html/renderer.mjs';
 export {
   validateExtendedSpecs,
   validateInvariantTests,
   validateNoLineNumberRefs,
+  validateNoRawMarkdown,
   validateSymbolRefs,
 } from './spec-html/validator.mjs';
 
@@ -64,6 +66,7 @@ export function generateSpecHtml({ projectRoot, outPath }) {
   const lineNumberRefValidation = validateNoLineNumberRefs(projectRoot);
   const symbolRefValidation = validateSymbolRefs(projectRoot);
   const html = renderHtml(graph, 'Dungeon Survivor — 仕様書ビューア', extendedSpecs);
+  const rawMarkdownValidation = validateNoRawMarkdown(html);
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html, 'utf8');
@@ -75,6 +78,7 @@ export function generateSpecHtml({ projectRoot, outPath }) {
     invariantTestValidation,
     lineNumberRefValidation,
     symbolRefValidation,
+    rawMarkdownValidation,
     outPath,
   };
 }
@@ -88,20 +92,28 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
       ? path.resolve(process.argv[outArgIndex + 1])
       : path.join(projectRoot, 'docs', 'specs.html');
 
-  const { graph, extValidation, invariantTestValidation, lineNumberRefValidation, symbolRefValidation } =
-    generateSpecHtml({
-      projectRoot,
-      outPath,
-    });
+  const {
+    graph,
+    extValidation,
+    invariantTestValidation,
+    lineNumberRefValidation,
+    symbolRefValidation,
+    rawMarkdownValidation,
+  } = generateSpecHtml({
+    projectRoot,
+    outPath,
+  });
   console.log(
-    `Generated ${outPath} (BIZ=${graph.stats.bizCount}, APP=${graph.stats.appCount}, Confirmed=${graph.stats.confirmedCount}, Inferred=${graph.stats.inferredCount}, Broken=${graph.stats.brokenCount}, ExtDocs=${extValidation.allDocItemsCount}, ExtBroken=${extValidation.brokenDocRefs.length}, InvTests=${invariantTestValidation.checkedCount}, InvTestBroken=${invariantTestValidation.brokenInvariantTests.length}, LineNumRefs=${lineNumberRefValidation.lineNumberRefs.length}, SymbolRefs=${symbolRefValidation.checkedCount}, SymbolRefBroken=${symbolRefValidation.brokenSymbolRefs.length}, DisputedTerms=${extValidation.disputedTerms.length}, UndefTransitions=${extValidation.undefinedTransitions.length})`,
+    `Generated ${outPath} (BIZ=${graph.stats.bizCount}, APP=${graph.stats.appCount}, Confirmed=${graph.stats.confirmedCount}, Inferred=${graph.stats.inferredCount}, Broken=${graph.stats.brokenCount}, ExtDocs=${extValidation.allDocItemsCount}, ExtBroken=${extValidation.brokenDocRefs.length}, InvTests=${invariantTestValidation.checkedCount}, InvTestBroken=${invariantTestValidation.brokenInvariantTests.length}, LineNumRefs=${lineNumberRefValidation.lineNumberRefs.length}, SymbolRefs=${symbolRefValidation.checkedCount}, SymbolRefBroken=${symbolRefValidation.brokenSymbolRefs.length}, RawBackticks=${rawMarkdownValidation.rawBacktickCount}, RawBold=${rawMarkdownValidation.rawBoldCount}, DisputedTerms=${extValidation.disputedTerms.length}, UndefTransitions=${extValidation.undefinedTransitions.length})`,
   );
   if (
     graph.stats.brokenCount > 0 ||
     extValidation.brokenDocRefs.length > 0 ||
     invariantTestValidation.brokenInvariantTests.length > 0 ||
     lineNumberRefValidation.lineNumberRefs.length > 0 ||
-    symbolRefValidation.brokenSymbolRefs.length > 0
+    symbolRefValidation.brokenSymbolRefs.length > 0 ||
+    rawMarkdownValidation.rawBacktickCount > 0 ||
+    rawMarkdownValidation.rawBoldCount > 0
   ) {
     console.error('Traceability issues found:', {
       unlinkedBiz: graph.unlinkedBiz,
@@ -110,6 +122,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
       brokenInvariantTests: invariantTestValidation.brokenInvariantTests,
       lineNumberRefs: lineNumberRefValidation.lineNumberRefs,
       brokenSymbolRefs: symbolRefValidation.brokenSymbolRefs,
+      rawMarkdownValidation,
     });
     process.exitCode = 1;
   }

@@ -34,14 +34,14 @@ function renderSteps(steps) {
       .map((st) => {
         const tableHtml = st.table
           ? `<div class="table-wrap"><table>
-              <thead><tr>${st.table[0].map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+              <thead><tr>${st.table[0].map((h) => `<th>${renderInlineCodeText(h)}</th>`).join('')}</tr></thead>
               <tbody>${st.table
                 .slice(1)
-                .map((row) => `<tr>${row.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
+                .map((row) => `<tr>${row.map((c) => `<td>${renderInlineCodeText(c)}</td>`).join('')}</tr>`)
                 .join('')}</tbody>
             </table></div>`
           : '';
-        return `<li><span class="kw">${escapeHtml(st.keyword)}</span><span class="st-text">${escapeHtml(st.text)}</span>${tableHtml}</li>`;
+        return `<li><span class="kw">${escapeHtml(st.keyword)}</span><span class="st-text">${renderInlineCodeText(st.text)}</span>${tableHtml}</li>`;
       })
       .join('')}
   </ul>`;
@@ -51,9 +51,9 @@ function renderBackgroundBox(bg) {
   if (!bg?.steps || bg.steps.length === 0) return '';
   const title = bg.name ? `背景: ${bg.name}` : '背景・決定経緯';
   return `<div class="bg-box">
-    <div class="bg-title">${escapeHtml(title)}</div>
+    <div class="bg-title">${renderInlineCodeText(title)}</div>
     <ul class="bg-steps">
-      ${bg.steps.map((s) => `<li>${escapeHtml(s.text)}</li>`).join('')}
+      ${bg.steps.map((s) => `<li>${renderInlineCodeText(s.text)}</li>`).join('')}
     </ul>
   </div>`;
 }
@@ -76,9 +76,20 @@ function renderRefLinks(refs) {
     .join('')}</div>`;
 }
 
-function renderInlineCodeText(text) {
+export function renderInlineCodeText(text) {
   const escaped = escapeHtml(text || '');
-  return escaped.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+  let tokenPrefix = '@@SPEC_CODE_';
+  while (escaped.includes(tokenPrefix)) {
+    tokenPrefix += '_';
+  }
+  const codeTokens = [];
+  const withPlaceholders = escaped.replace(/`([^`]+)`/g, (_, code) => {
+    const idx = codeTokens.length;
+    codeTokens.push(`<code class="inline-code">${code}</code>`);
+    return `${tokenPrefix}${idx}@@`;
+  });
+  const withBold = withPlaceholders.replace(/\*\*((?:(?!\*\*)[^\n])+?)\*\*/g, '<strong>$1</strong>');
+  return withBold.replaceAll(new RegExp(`${tokenPrefix}(\\d+)@@`, 'g'), (_, idx) => codeTokens[Number(idx)]);
 }
 
 function renderGlossarySection(glossary) {
@@ -88,7 +99,7 @@ function renderGlossarySection(glossary) {
       (item) => `
       <tr id="${escapeHtml(item.id)}" class="spec-row" data-section="glossary" data-status="${escapeHtml(item.status)}" data-item-id="${escapeHtml(item.id)}" data-source-file="${escapeHtml(item.sourceFile)}">
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
-        <td class="col-term"><strong>${escapeHtml(item.term)}</strong>${item.alias ? `<div class="sub-code">${renderInlineCodeText(item.alias)}</div>` : ''}</td>
+        <td class="col-term"><strong>${renderInlineCodeText(item.term)}</strong>${item.alias ? `<div class="sub-code">${renderInlineCodeText(item.alias)}</div>` : ''}</td>
         <td class="col-prose">${renderInlineCodeText(item.definition)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
@@ -284,7 +295,7 @@ function renderNonGoalsSection(nonGoals) {
       <h2>やらないことリスト <span class="section-count" data-section-count="non-goals">(${nonGoals.items.length}件)</span></h2>
       ${renderSourceLink(nonGoals.relativePath, '')}
     </div>
-    <div class="nongoal-banner"><strong>宣言:</strong> ${escapeHtml(nonGoals.declaration)}</div>
+    <div class="nongoal-banner"><strong>宣言:</strong> ${renderInlineCodeText(nonGoals.declaration)}</div>
     <div class="doc-table-wrap">
       <table class="doc-table">
         <thead>
@@ -307,7 +318,7 @@ function renderStateTransitionsSection(stateTransitions) {
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td>${renderInlineCodeText(item.from)}</td>
         <td>${renderInlineCodeText(item.trigger)}</td>
-        <td>${item.isUndefined ? `<span class="undef-label">${escapeHtml(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
+        <td>${item.isUndefined ? `<span class="undef-label">${renderInlineCodeText(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.note ? `<div class="note-text">${renderInlineCodeText(item.note)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
@@ -417,9 +428,9 @@ function renderDecisionsSection(decisions) {
     return `
       <tr id="${escapeHtml(item.id)}" class="${rowClasses}" data-section="decisions" data-status="${escapeHtml(item.status)}" data-item-id="${escapeHtml(item.id)}" data-source-file="${escapeHtml(item.sourceFile)}"${parentAttr}>
         <td class="col-id">${idCell}</td>
-        <td class="col-date"><span class="date-text">${escapeHtml(item.date)}</span><div class="sub-code">${escapeHtml(item.decider)}</div></td>
+        <td class="col-date"><span class="date-text">${escapeHtml(item.date)}</span><div class="sub-code">${renderInlineCodeText(item.decider)}</div></td>
         <td class="col-prose"><strong>${renderInlineCodeText(item.decision)}</strong><div class="note-text">${renderInlineCodeText(item.reason)}</div></td>
-        <td class="col-status">${renderStatusBadge(item.status)}${item.transition ? `<div class="sub-code">${escapeHtml(item.transition)}</div>` : ''}</td>
+        <td class="col-status">${renderStatusBadge(item.status)}${item.transition ? `<div class="sub-code">${renderInlineCodeText(item.transition)}</div>` : ''}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.revisitTrigger ? `<div class="note-text">${renderInlineCodeText(item.revisitTrigger)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
       </tr>`;
@@ -474,7 +485,7 @@ function renderTraceCards(bizScenarios) {
                   ${renderStatusBadge(app.status, app.statusOrigin)}
                 </div>
                 ${app.isFirstInFeature ? renderBackgroundBox(app.featureBackground) : ''}
-                <h4>${escapeHtml(app.name)}</h4>
+                <h4>${renderInlineCodeText(app.name)}</h4>
                 ${renderSteps(app.steps)}
               </div>`,
               )
@@ -491,12 +502,12 @@ function renderTraceCards(bizScenarios) {
             <div class="id-group">
               <span class="id-tag id-biz">${escapeHtml(biz.id)}</span>
               <span class="meta-file">${escapeHtml(biz.fileName)}</span>
-              <span class="meta-feature">${escapeHtml(biz.featureName)}</span>
+              <span class="meta-feature">${renderInlineCodeText(biz.featureName)}</span>
             </div>
             ${renderStatusBadge(biz.status, biz.statusOrigin)}
           </div>
           ${biz.isFirstInFeature ? renderBackgroundBox(biz.featureBackground) : ''}
-          <h3>${escapeHtml(biz.name)}</h3>
+          <h3>${renderInlineCodeText(biz.name)}</h3>
           ${renderSteps(biz.steps)}
         </div>
         <details class="app-accordion">
@@ -529,7 +540,7 @@ function renderOverviewPanels(disputedTerms, undefinedTransitions) {
                   (t) => `<li class="dash-item" data-status="${escapeHtml(t.status)}">
                     <div class="dash-item-head">
                       <a class="id-anchor" href="#${escapeHtml(t.id)}">${escapeHtml(t.id)}</a>
-                      <strong>${escapeHtml(t.term)}</strong>
+                      <strong>${renderInlineCodeText(t.term)}</strong>
                       ${renderStatusBadge(t.status)}
                     </div>
                     <div class="dash-item-desc">${renderInlineCodeText(t.definition)}</div>
@@ -556,7 +567,7 @@ function renderOverviewPanels(disputedTerms, undefinedTransitions) {
                   (tr) => `<li class="dash-item" data-status="${escapeHtml(tr.status)}">
                     <div class="dash-item-head">
                       <a class="id-anchor" href="#${escapeHtml(tr.id)}">${escapeHtml(tr.id)}</a>
-                      <span class="trans-chain">${renderInlineCodeText(tr.from)} → ${renderInlineCodeText(tr.trigger)} → <span class="undef-label">${escapeHtml(tr.to)}</span></span>
+                      <span class="trans-chain">${renderInlineCodeText(tr.from)} → ${renderInlineCodeText(tr.trigger)} → <span class="undef-label">${renderInlineCodeText(tr.to)}</span></span>
                       ${renderStatusBadge(tr.status)}
                     </div>
                     ${tr.note ? `<div class="dash-item-desc">${renderInlineCodeText(tr.note)}</div>` : ''}
