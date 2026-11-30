@@ -830,5 +830,10 @@ stateDiagram-v2
     const noteAsterisk = renderFormulaExpression('`x = a*b` (*注)');
     assert.match(noteAsterisk, /a × b/);
     assert.match(noteAsterisk, /\(\*注\)/);
+
+    const genericLabels = renderFormulaExpression('ボス覚醒時: `x = 1` / `10F毎`ボス階: `y = 2` / cond ? a : b');
+    assert.match(genericLabels, /class="formula-group-label">ボス覚醒時<\/div>/);
+    assert.match(genericLabels, /class="formula-group-label"><code class="inline-code">10F毎<\/code>ボス階<\/div>/);
+    assert.doesNotMatch(genericLabels, /class="formula-group-label">cond \? a/);
   });
 });

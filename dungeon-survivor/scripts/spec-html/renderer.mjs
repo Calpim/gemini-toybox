@@ -131,11 +131,12 @@ function splitTopLevel(str, delimiters) {
   return parts;
 }
 
-function splitCommonPrefixAndLabel(groupText) {
+function findTopLevelColonIndexes(str) {
+  const indexes = [];
   let depth = 0;
   let inBacktick = false;
-  for (let i = 0; i < groupText.length; i += 1) {
-    const ch = groupText[i];
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
     if (ch === '`') {
       inBacktick = !inBacktick;
       continue;
@@ -150,20 +151,35 @@ function splitCommonPrefixAndLabel(groupText) {
       continue;
     }
     if (depth === 0 && ch === ':') {
-      const rest = groupText.slice(i + 1).trim();
-      if (/^`[^`]+`\s*:/.test(rest)) {
-        const prefix = groupText.slice(0, i).trim();
-        return prefix ? [prefix, rest] : [groupText];
-      }
+      indexes.push(i);
+    }
+  }
+  return indexes;
+}
+
+function splitCommonPrefixAndLabel(groupText) {
+  for (const i of findTopLevelColonIndexes(groupText)) {
+    const rest = groupText.slice(i + 1).trim();
+    if (/^`[^`]+`\s*:/.test(rest)) {
+      const prefix = groupText.slice(0, i).trim();
+      return prefix ? [prefix, rest] : [groupText];
     }
   }
   return [groupText];
 }
 
 function extractGroupLabel(groupText) {
-  const m = groupText.match(/^(`[^`]+`|通常\/守護階|`10F毎`ボス階)\s*:\s*([\s\S]+)$/);
-  if (!m) return { label: '', body: groupText };
-  return { label: m[1].trim(), body: m[2].trim() };
+  const colonIdx = findTopLevelColonIndexes(groupText)[0];
+  if (colonIdx === undefined) return { label: '', body: groupText };
+
+  const candidate = groupText.slice(0, colonIdx).trim();
+  const body = groupText.slice(colonIdx + 1).trim();
+  if (!candidate || !body) return { label: '', body: groupText };
+  if (/[=?()（）[\]［］,、。]/.test(candidate)) return { label: '', body: groupText };
+  if (!/^`[^`]+`$/.test(candidate) && candidate.length > 24) {
+    return { label: '', body: groupText };
+  }
+  return { label: candidate, body };
 }
 
 function formatFormulaTextSegment(seg, inCode) {
