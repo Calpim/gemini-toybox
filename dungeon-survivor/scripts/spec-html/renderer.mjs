@@ -92,6 +92,143 @@ export function renderInlineCodeText(text) {
   return withBold.replaceAll(new RegExp(`${tokenPrefix}(\\d+)@@`, 'g'), (_, idx) => codeTokens[Number(idx)]);
 }
 
+const OPEN_BRACKETS = new Set(['(', '[', '（', '［']);
+const CLOSE_BRACKETS = new Set([')', ']', '）', '］']);
+
+function splitTopLevel(str, delimiters) {
+  const parts = [];
+  let depth = 0;
+  let inBacktick = false;
+  let start = 0;
+
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (ch === '`') {
+      inBacktick = !inBacktick;
+      continue;
+    }
+    if (inBacktick) continue;
+    if (OPEN_BRACKETS.has(ch)) {
+      depth += 1;
+      continue;
+    }
+    if (CLOSE_BRACKETS.has(ch)) {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth !== 0) continue;
+
+    const matched = delimiters.find((d) => str.startsWith(d, i));
+    if (matched) {
+      const piece = str.slice(start, i).trim();
+      if (piece) parts.push(piece);
+      i += matched.length - 1;
+      start = i + 1;
+    }
+  }
+  const tail = str.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function findTopLevelColonIndexes(str) {
+  const indexes = [];
+  let depth = 0;
+  let inBacktick = false;
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (ch === '`') {
+      inBacktick = !inBacktick;
+      continue;
+    }
+    if (inBacktick) continue;
+    if (OPEN_BRACKETS.has(ch)) {
+      depth += 1;
+      continue;
+    }
+    if (CLOSE_BRACKETS.has(ch)) {
+      depth = Math.max(0, depth - 1);
+      continue;
+    }
+    if (depth === 0 && ch === ':') {
+      indexes.push(i);
+    }
+  }
+  return indexes;
+}
+
+function splitCommonPrefixAndLabel(groupText) {
+  for (const i of findTopLevelColonIndexes(groupText)) {
+    const rest = groupText.slice(i + 1).trim();
+    if (/^`[^`]+`\s*:/.test(rest)) {
+      const prefix = groupText.slice(0, i).trim();
+      return prefix ? [prefix, rest] : [groupText];
+    }
+  }
+  return [groupText];
+}
+
+function extractGroupLabel(groupText) {
+  const colonIdx = findTopLevelColonIndexes(groupText)[0];
+  if (colonIdx === undefined) return { label: '', body: groupText };
+
+  const candidate = groupText.slice(0, colonIdx).trim();
+  const body = groupText.slice(colonIdx + 1).trim();
+  if (!candidate || !body) return { label: '', body: groupText };
+  if (/[=?()（）[\]［］,、。]/.test(candidate)) return { label: '', body: groupText };
+  if (!/^`[^`]+`$/.test(candidate) && candidate.length > 24) {
+    return { label: '', body: groupText };
+  }
+  return { label: candidate, body };
+}
+
+function formatFormulaTextSegment(seg, inCode) {
+  const base = seg
+    .replace(/(\)|\b[A-Za-z0-9_]+)\^([+-]?\d+(?:\.\d+)?|[A-Za-z])/g, '$1<sup>$2</sup>')
+    .replace(/\b([A-Za-z]+)_([+-]?\d+)\b/g, '$1<sub>$2</sub>')
+    .replace(/(ΔHP)_(regen)\b/g, '$1<sub>$2</sub>')
+    .replace(/&lt;=/g, '≤')
+    .replace(/&gt;=/g, '≥');
+  return inCode ? base.replace(/\s*(?<!\*)\*(?!\*)\s*/g, ' × ') : base;
+}
+
+function formatFormulaSymbols(html) {
+  let inCode = false;
+  return html
+    .split(/(<[^>]+>)/g)
+    .map((part) => {
+      if (part.startsWith('<')) {
+        if (/^<code\b/i.test(part)) inCode = true;
+        else if (/^<\/code>/i.test(part)) inCode = false;
+        return part;
+      }
+      return formatFormulaTextSegment(part, inCode);
+    })
+    .join('');
+}
+
+export function renderFormulaExpression(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+
+  const roughGroups = splitTopLevel(raw, [' / ', '。']);
+  const groups = roughGroups.flatMap((g, idx) => (idx === 0 ? splitCommonPrefixAndLabel(g) : [g]));
+
+  return groups
+    .map((groupText) => {
+      const { label, body } = extractGroupLabel(groupText);
+      const lines = splitTopLevel(body, [', ', '、']);
+      const labelHtml = label
+        ? `<div class="formula-group-label">${formatFormulaSymbols(renderInlineCodeText(label))}</div>`
+        : '';
+      const linesHtml = lines
+        .map((line) => `<div class="formula-line">${formatFormulaSymbols(renderInlineCodeText(line))}</div>`)
+        .join('');
+      return `<div class="formula-group">${labelHtml}${linesHtml}</div>`;
+    })
+    .join('');
+}
+
 function renderGlossarySection(glossary) {
   if (!glossary) return '';
   const rows = glossary.items
@@ -209,7 +346,7 @@ function renderFormulasSection(formulas, parameters) {
       <tr id="${escapeHtml(item.id)}" class="spec-row" data-section="formulas" data-status="${escapeHtml(item.status)}" data-item-id="${escapeHtml(item.id)}" data-source-file="${escapeHtml(item.sourceFile)}">
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td class="col-term"><strong>${renderInlineCodeText(item.name)}</strong></td>
-        <td class="col-formula"><div class="formula-expr">${renderInlineCodeText(item.formula)}</div></td>
+        <td class="col-formula"><div class="formula-expr">${renderFormulaExpression(item.formula)}</div></td>
         <td>${renderInlineCodeText(item.inputs)}</td>
         <td>${renderInlineCodeText(item.output)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
@@ -1290,6 +1427,7 @@ function renderStyles() {
     .col-id { white-space: nowrap; }
     .col-num { font-variant-numeric: tabular-nums; }
     .col-prose { min-width: 200px; }
+    .col-formula { min-width: 380px; }
     .col-source { min-width: 170px; }
 
     .param-val {
@@ -1436,7 +1574,37 @@ function renderStyles() {
       font-family: var(--font-mono);
       font-size: var(--text-sm);
       color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      overflow-wrap: anywhere;
       word-break: break-word;
+    }
+    .formula-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--surface-alt, #f8fafc);
+      border: 1px solid var(--border);
+      min-width: 0;
+    }
+    .formula-group-label {
+      font-weight: 700;
+      font-size: var(--text-xs);
+      color: var(--accent, #2563eb);
+      letter-spacing: 0.02em;
+    }
+    .formula-line {
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    .formula-expr sup,
+    .formula-expr sub {
+      font-size: 0.75em;
+      line-height: 0;
     }
     .nongoal-banner {
       padding: 12px 16px;

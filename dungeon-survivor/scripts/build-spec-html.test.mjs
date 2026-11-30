@@ -19,6 +19,7 @@ import {
   parseOverrideTargets,
   parseParameters,
   parseStateTransitions,
+  renderFormulaExpression,
   renderHtml,
   renderInlineCodeText,
   resolveDecisionAddendums,
@@ -793,5 +794,54 @@ stateDiagram-v2
       `Found ${result.rawBacktickCount} raw backticks: ${JSON.stringify(result.backtickSamples)}`,
     );
     assert.equal(result.rawBoldCount, 0, `Found ${result.rawBoldCount} raw **: ${JSON.stringify(result.boldSamples)}`);
+
+    assert.match(html, /bits<sup>0\.55<\/sup>/);
+    assert.match(html, /p<sub>-1<\/sub>/);
+    assert.doesNotMatch(html, /arm<sub>base<\/sub>/);
+    assert.doesNotMatch(html, /def<sub>sensor<\/sub>/);
+  });
+
+  it('splits FML-07 style formulas by equipment group and formats superscripts/subscripts safely', () => {
+    const sample =
+      '`lv = clamp(1, PRM-13, itemLv)`, `evo = min(6, lv)`: `orbit`: `bits = min(6, evo)`, `ω = PRM-22[5.0/bits^0.55]` / `blade`: `r = PRM-19[blade]*(1+PRM-23[def_sensor])` / `disc`: `speed = 360`';
+    const rendered = renderFormulaExpression(sample);
+    assert.match(rendered, /class="formula-group-label"[^>]*>.*orbit/);
+    assert.match(rendered, /class="formula-group-label"[^>]*>.*blade/);
+    assert.match(rendered, /class="formula-group-label"[^>]*>.*disc/);
+    assert.match(rendered, /bits<sup>0\.55<\/sup>/);
+    assert.doesNotMatch(rendered, /def<sub>sensor<\/sub>/);
+
+    const fml08 = renderFormulaExpression(
+      '`p_-1 = max(0, 0.20 - 0.04*t)`, `p_0 = 1 - p_-1`, `ΔHP_regen(dt) = PRM-03 * dt`',
+    );
+    assert.match(fml08, /p<sub>-1<\/sub>/);
+    assert.match(fml08, /p<sub>0<\/sub>/);
+    assert.match(fml08, /ΔHP<sub>regen<\/sub>/);
+    assert.match(fml08, /0\.04 × t/);
+  });
+
+  it('handles formula edge cases: empty inputs, <=/>= vs < / >, ternary colons, and non-code asterisks', () => {
+    assert.equal(renderFormulaExpression(''), '');
+    assert.equal(renderFormulaExpression(null), '');
+    assert.equal(renderFormulaExpression(undefined), '');
+
+    const cmp = renderFormulaExpression('`Lv <= 15 && x < y && z >= 10 && w > 0`');
+    assert.match(cmp, /Lv ≤ 15/);
+    assert.match(cmp, /z ≥ 10/);
+    assert.match(cmp, /&lt; y/);
+    assert.match(cmp, /&gt; 0/);
+
+    const ternary = renderFormulaExpression('`a ? b : c`, `orbit`: `x = 1`');
+    assert.equal(validateNoRawMarkdown(ternary).rawBacktickCount, 0);
+    assert.match(ternary, /a \? b : c/);
+
+    const noteAsterisk = renderFormulaExpression('`x = a*b` (*注)');
+    assert.match(noteAsterisk, /a × b/);
+    assert.match(noteAsterisk, /\(\*注\)/);
+
+    const genericLabels = renderFormulaExpression('ボス覚醒時: `x = 1` / `10F毎`ボス階: `y = 2` / cond ? a : b');
+    assert.match(genericLabels, /class="formula-group-label">ボス覚醒時<\/div>/);
+    assert.match(genericLabels, /class="formula-group-label"><code class="inline-code">10F毎<\/code>ボス階<\/div>/);
+    assert.doesNotMatch(genericLabels, /class="formula-group-label">cond \? a/);
   });
 });
