@@ -8,7 +8,7 @@
     前提 現在のフロア番号が N (N >= 1) である
     もし フロア生成エンジンが空間配置と最小全域木（Prim MST + 重み付きダイクストラ）でマップを構築する
     ならば 複数の広めの長方形部屋（8〜13 x 7〜11 タイル・部屋間隔 4タイル以上）と互いに重なり・隣接合体せず、部屋との接続口も必ず 2タイル幅以上が確保された通路（既定幅 2タイル・80px）が連結して生成される
-    かつ 通常階（1,2,4,5,7,8F...）の階段はロックなし（getStairsLockCount === 0）、3/6/9F（floor % 10 ∈ {3,6,9}）は広めの階段部屋（15×13以上）に守護中ボス GUARDIAN（進入時1.6s登場演出＆出口封鎖・プレイヤーLv連動HP 2.2倍ベース・ノックバック無効・3種弾幕＋予兆付き無敵高速突進→通常着地弾＆硬直・確定高Lv装備ドロップ：具体数値係数は PRM-14 / OQ-06 にて Inferred）、10F毎（10F, 20F...）は泉前室＋大部屋大ボス＋奥の階段部屋が配置される
+    かつ 通常階（1,2,4,5,7,8F...）の階段はロックなし（getStairsLockCount === 0）、3/6/9F（floor % 10 ∈ {3,6,9}）は広めの階段部屋（15×13以上）に守護中ボス GUARDIAN（進入時1.6s登場演出＆出口レーザーゲート封鎖[部屋外の敵のみ進入可]・プレイヤーLv連動HP 2.2倍ベース・ノックバック無効・HP50%以下でPhase 2移行し壁反射+追尾コンボ＆2連無敵突進解禁・各停止時着地弾＆最終硬直1.15s・確定高Lv装備ドロップ：具体数値係数は PRM-14 / OQ-06 にて Inferred）、10F毎（10F, 20F...）は泉前室＋大部屋大ボス＋奥の階段部屋が配置される
     かつ getStairsLockCount(state) が 1以上の間は階段が封印（LOCKED 表示・進行不可）され、守護中ボス／大ボス（isRoomBoss）を倒して封印解除した状態で階段に触れるとフロア番号 N+1 が生成される（増援・リポップ雑魚ではロックされない）
 
   @APP-MAP-02 @ref:BIZ-EXP-02 @ref:BIZ-EXP-11 @Confirmed @AIProposed
@@ -68,9 +68,9 @@
 
   @APP-MAP-09 @ref:BIZ-EXP-16 @Confirmed @AIProposed
   シナリオ: プロシージャル Web Audio SE とパーティクル・画面シェイク VFX を再生・制御する
-    前提 SoundManager が localStorage によるミュート状態を保持し、engine.ts が state.soundEvents・particles・shakeTimer を管理している（導入方針は DEC-17 で Confirmed、16種SE割り当て・VFX数値詳細の再決定は OQ-11 にて Inferred 管理）
-    もし 攻撃（shot/blade/coil）・命中・撃破・ボス撃破・被弾・パリィ・取得・LvUP・警告・階段解放・ボス突進・階層クリアが発生する
-    ならば 16種の SoundEventKind が種別ごとのスロットル付きで Web Audio API 合成再生され、同時に最大140個のパーティクル（spawnParticles）と決定論的カメラシェイク（triggerShake）が描画される
+    前提 SoundManager が localStorage によるミュート状態を保持し、engine.ts が state.soundEvents・particles・shakeTimer を管理している（導入方針は DEC-17 で Confirmed、19種SE割り当て・VFX数値詳細の再決定は OQ-11 にて Inferred 管理）
+    もし 攻撃（shot/blade/coil）・命中・撃破・ボス撃破・被弾・パリィ・取得・LvUP・警告・階段解放・ボス突進・ボス登場・フェーズ変化・ゲート封鎖・階層クリアが発生する
+    ならば 19種の SoundEventKind が種別ごとのスロットル付きで Web Audio API 合成再生され、同時に最大140個のパーティクル（spawnParticles）と決定論的カメラシェイク（triggerShake）が描画される
     かつ ポーズ画面ヘッダーのミュートボタン（#muteBtn）でいつでもサウンド ON/OFF を切り替えられる
 
   @APP-MAP-10 @ref:BIZ-EXP-06 @ref:BIZ-EXP-11 @Confirmed
