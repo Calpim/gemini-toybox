@@ -706,7 +706,7 @@ stateDiagram-v2
 
   it('validates all actual project symbol code references (src/...#symbol) with zero broken links', () => {
     const result = validateSymbolRefs(projectRoot);
-    assert.equal(result.checkedCount, 89);
+    assert.equal(result.checkedCount, 90);
     assert.deepEqual(result.brokenSymbolRefs, []);
   });
 

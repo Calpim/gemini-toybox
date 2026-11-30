@@ -95,6 +95,36 @@ function drawPlayerCore(
   ctx.restore();
 }
 
+function drawBossPhaseAura(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec: number): void {
+  const phase = enemy.bossPhase ?? 1;
+  if (phase < 2) return;
+  const pulse = 0.65 + 0.35 * Math.sin(nowSec * (phase >= 3 ? 14 : 9));
+  ctx.save();
+  ctx.strokeStyle = phase >= 3 ? `rgba(244, 63, 94, ${0.85 * pulse})` : `rgba(245, 158, 11, ${0.78 * pulse})`;
+  ctx.lineWidth = phase >= 3 ? 3 : 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, enemy.radius + 7 + pulse * 3, 0, Math.PI * 2);
+  ctx.stroke();
+
+  if (phase >= 3) {
+    ctx.strokeStyle = `rgba(251, 191, 36, ${0.72 * pulse})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, enemy.radius + 13 - pulse * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = nowSec * 5 + (i * Math.PI) / 2;
+      const r1 = enemy.radius + 4;
+      const r2 = enemy.radius + 14;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a + 0.18) * r2, Math.sin(a + 0.18) * r2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawEnemyBody(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec: number): void {
   const kind = enemy.kind ?? 'normal';
   const flash = enemy.hitFlash > 0;
@@ -121,6 +151,7 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec:
 
   ctx.save();
   ctx.translate(enemy.x, enemy.y);
+  drawBossPhaseAura(ctx, enemy, nowSec);
 
   if ((enemy.spawnDelay ?? 0) > 0) {
     ctx.globalAlpha = 0.55;

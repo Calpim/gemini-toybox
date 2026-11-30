@@ -1,7 +1,7 @@
 import { hasLineOfSight, resolveCircleGridCollision } from '../../../core/collision';
 import { isWallAtWorld } from '../../../core/dungeon';
 import type { createRng } from '../../../core/rng';
-import { emitSound, spawnParticles, triggerShake } from '../../effects';
+import { emitSound, pushNotification, spawnParticles, triggerShake } from '../../effects';
 import type { ComputedSkillModifiers } from '../../skillTree';
 import type { BossLaserState, EnemyState, GameState, Vec2 } from '../../types';
 import { applyPlayerHitDamage, tryTacticalStepEvade } from './playerHit';
@@ -19,6 +19,160 @@ export function getActiveBossLaserWidth(laser: BossLaserState): number {
   return laser.width * (0.28 + 0.72 * ease);
 }
 
+function spawnBossPhaseRing(state: GameState, enemy: EnemyState, count: number, color: string): void {
+  const spd = 175;
+  const dmg = Math.round(enemy.damage * 0.85);
+  for (let k = 0; k < count; k++) {
+    const a = (k * Math.PI * 2) / count;
+    state.enemyProjectiles.push({
+      id: state.nextEntityId++,
+      x: enemy.x,
+      y: enemy.y,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      radius: 6.5,
+      damage: dmg,
+      life: 2.2,
+      pierceDefense: false,
+      color,
+    });
+  }
+}
+
+export function checkBossPhaseTransition(state: GameState, enemy: EnemyState): void {
+  if (enemy.hp <= 0 || (!enemy.isRoomBoss && !enemy.isGrandBoss)) return;
+  const currentPhase = enemy.bossPhase ?? 1;
+  const hpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+  const isGrand = Boolean(enemy.isGrandBoss);
+
+  if (isGrand && hpRatio <= 0.25 && currentPhase < 3) {
+    enemy.bossPhase = 3;
+    state.hitStopTimer = Math.max(state.hitStopTimer ?? 0, 0.4);
+    emitSound(state, 'boss_phase');
+    triggerShake(state, 9, 0.36);
+    spawnParticles(state, enemy.x, enemy.y, '#f43f5e', 24, 65, 220, 3.6, 0.52);
+    state.visualFx.push(
+      { kind: 'pulse', x: enemy.x, y: enemy.y, radius: 130, color: '#f43f5e', life: 0.65, maxLife: 0.65 },
+      { kind: 'pulse', x: enemy.x, y: enemy.y, radius: 85, color: '#fbbf24', life: 0.45, maxLife: 0.45 },
+    );
+    pushNotification(state, 'alert', '🔥 FINAL PHASE // OVERDRIVE — 大ボス最終形態！', '#f43f5e', 3.2);
+    return;
+  }
+
+  if (hpRatio <= 0.5 && currentPhase < 2) {
+    enemy.bossPhase = 2;
+    state.hitStopTimer = Math.max(state.hitStopTimer ?? 0, 0.35);
+    emitSound(state, 'boss_phase');
+    triggerShake(state, isGrand ? 7.5 : 6, 0.28);
+    const color = isGrand ? '#fbbf24' : '#e879f9';
+    spawnParticles(state, enemy.x, enemy.y, color, 18, 55, 190, 3.2, 0.46);
+    state.visualFx.push({ kind: 'pulse', x: enemy.x, y: enemy.y, radius: 105, color, life: 0.55, maxLife: 0.55 });
+    pushNotification(
+      state,
+      'alert',
+      isGrand ? '⚡ PHASE 2 // ENRAGED — 大ボス第2形態！' : '⚡ PHASE 2 // ENRAGED — ガーディアン激昂！',
+      '#f59e0b',
+      3.0,
+    );
+    if (isGrand) {
+      spawnBossPhaseRing(state, enemy, 12, '#f59e0b');
+    }
+  }
+}
+
+function fireBossLasers(state: GameState, enemy: EnemyState, player: GameState['player']): void {
+  const { map } = state;
+  const leadPx = player.x + (player.velX ?? 0) * 0.45;
+  const leadPy = player.y + (player.velY ?? 0) * 0.45;
+  const baseAngle = Math.atan2(leadPy - enemy.y, leadPx - enemy.x);
+  const phase = enemy.bossPhase ?? 1;
+  const offsets = phase >= 3 ? [0, -0.384, 0.384] : phase === 2 ? [-0.314, 0.314] : [0];
+  if (!state.bossLasers) state.bossLasers = [];
+
+  for (const offset of offsets) {
+    const laserAngle = baseAngle + offset;
+    let ldx = Math.cos(laserAngle);
+    let ldy = Math.sin(laserAngle);
+    let lx = enemy.x;
+    let ly = enemy.y;
+    const points: Vec2[] = [{ x: lx, y: ly }];
+    const stepSize = 6;
+    let bounces = 0;
+    const maxBounces = 2;
+    let traveled = 0;
+    const maxLaserDist = 1800;
+    while (traveled < maxLaserDist) {
+      const nx = lx + ldx * stepSize;
+      const ny = ly + ldy * stepSize;
+      if (isWallAtWorld(map, nx, ny)) {
+        points.push({ x: lx, y: ly });
+        if (bounces >= maxBounces) break;
+        const hitX = isWallAtWorld(map, nx, ly);
+        const hitY = isWallAtWorld(map, lx, ny);
+        if (hitX) ldx = -ldx;
+        if (hitY) ldy = -ldy;
+        if (!hitX && !hitY) {
+          ldx = -ldx;
+          ldy = -ldy;
+        }
+        bounces++;
+      } else {
+        lx = nx;
+        ly = ny;
+      }
+      traveled += stepSize;
+    }
+    const lastPt = points[points.length - 1];
+    if (points.length === 1 || !lastPt || Math.hypot(lx - lastPt.x, ly - lastPt.y) > 4) {
+      points.push({ x: lx, y: ly });
+    }
+    state.bossLasers.push({
+      id: state.nextEntityId++,
+      points,
+      width: 22,
+      damage: Math.round(enemy.damage * 1.15),
+      elapsed: 0,
+      windup: 0.72,
+      duration: 1.12,
+      hitPlayer: false,
+    });
+  }
+}
+
+function initBossDashModifiers(enemy: EnemyState, isGrand: boolean): void {
+  const phase = enemy.bossPhase ?? 1;
+  if (isGrand) {
+    enemy.dashBouncesLeft = phase >= 3 ? 1 : 0;
+    enemy.dashTurnsLeft = phase >= 3 ? 2 : phase === 2 ? 1 : 0;
+    enemy.dashTurnTimer = phase >= 3 ? 0.26 : 0.28;
+  } else {
+    enemy.dashBouncesLeft = phase >= 2 ? 1 : 0;
+    enemy.dashTurnsLeft = 0;
+  }
+}
+
+function tryBossRightAngleTurn(state: GameState, enemy: EnemyState, clampedDt: number): void {
+  if ((enemy.dashTurnsLeft ?? 0) <= 0 || !enemy.dashDir) return;
+  enemy.dashTurnTimer = Math.max(0, (enemy.dashTurnTimer ?? 0) - clampedDt);
+  if ((enemy.dashTurnTimer ?? 0) > 0) return;
+
+  const { player } = state;
+  const dx = enemy.dashDir.x;
+  const dy = enemy.dashDir.y;
+  const toPx = player.x - enemy.x;
+  const toPy = player.y - enemy.y;
+  // Choose ±90 degree turn that points toward player
+  const dotLeft = -dy * toPx + dx * toPy;
+  const dotRight = dy * toPx - dx * toPy;
+  enemy.dashDir = dotLeft >= dotRight ? { x: -dy, y: dx } : { x: dy, y: -dx };
+  enemy.dashTurnsLeft = (enemy.dashTurnsLeft ?? 1) - 1;
+  enemy.dashTurnTimer = (enemy.bossPhase ?? 1) >= 3 ? 0.26 : 0.28;
+  enemy.dashTimer = Math.max(enemy.dashTimer ?? 0, 0.34);
+  emitSound(state, 'boss_dash');
+  triggerShake(state, 4, 0.12);
+  spawnParticles(state, enemy.x, enemy.y, '#fbbf24', 10, 50, 150, 2.8, 0.28);
+}
+
 export function stepBossBehavior(
   state: GameState,
   enemy: EnemyState,
@@ -29,14 +183,16 @@ export function stepBossBehavior(
   clampedDt: number,
   rng: ReturnType<typeof createRng>,
 ): void {
+  checkBossPhaseTransition(state, enemy);
   const { player, map } = state;
   const isGrand = Boolean(enemy.isGrandBoss);
+  const phase = enemy.bossPhase ?? 1;
   if (wasAwake && enemy.dashState !== 'dashing' && enemy.dashState !== 'windup' && enemy.dashState !== 'recovering') {
     enemy.mortarCooldown = Math.max(0, (enemy.mortarCooldown ?? 0.6) - clampedDt);
     const canBossMortar = distToPlayer > 1e-3 && distToPlayer <= (isGrand ? 780 : 400);
     if (canBossMortar && (enemy.mortarCooldown ?? 0) <= 0) {
       const mortarDuration = 0.85;
-      const burstCount = isGrand ? 3 : 2;
+      const burstCount = isGrand ? (phase >= 2 ? 4 : 3) : 2;
       const mortarRadius = isGrand ? 68 : 52;
       const maxLeadDist = isGrand ? 155 : 115;
       for (let b = 0; b < burstCount; b++) {
@@ -77,9 +233,11 @@ export function stepBossBehavior(
     if ((enemy.dashTimer ?? 0) <= 0) {
       enemy.dashState = 'dashing';
       enemy.dashTimer = isGrand ? 0.72 : 0.62;
+      initBossDashModifiers(enemy, isGrand);
       emitSound(state, 'boss_dash');
     }
   } else if (enemy.dashState === 'dashing' && enemy.dashDir) {
+    tryBossRightAngleTurn(state, enemy, clampedDt);
     const dashSpd = enemy.dashSpeed ?? (isGrand ? 540 : 480);
     const stepDist = dashSpd * clampedDt;
     const resolvedDash = resolveCircleGridCollision(
@@ -208,55 +366,7 @@ export function stepBossBehavior(
           }
         } else if (pattern === 2) {
           if (isGrand) {
-            const leadPx = player.x + (player.velX ?? 0) * 0.45;
-            const leadPy = player.y + (player.velY ?? 0) * 0.45;
-            const laserAngle = Math.atan2(leadPy - enemy.y, leadPx - enemy.x);
-            let ldx = Math.cos(laserAngle);
-            let ldy = Math.sin(laserAngle);
-            let lx = enemy.x;
-            let ly = enemy.y;
-            const points: Vec2[] = [{ x: lx, y: ly }];
-            const stepSize = 6;
-            let bounces = 0;
-            const maxBounces = 2;
-            let traveled = 0;
-            const maxLaserDist = 1800;
-            while (traveled < maxLaserDist) {
-              const nx = lx + ldx * stepSize;
-              const ny = ly + ldy * stepSize;
-              if (isWallAtWorld(map, nx, ny)) {
-                points.push({ x: lx, y: ly });
-                if (bounces >= maxBounces) break;
-                const hitX = isWallAtWorld(map, nx, ly);
-                const hitY = isWallAtWorld(map, lx, ny);
-                if (hitX) ldx = -ldx;
-                if (hitY) ldy = -ldy;
-                if (!hitX && !hitY) {
-                  ldx = -ldx;
-                  ldy = -ldy;
-                }
-                bounces++;
-              } else {
-                lx = nx;
-                ly = ny;
-              }
-              traveled += stepSize;
-            }
-            const lastPt = points[points.length - 1];
-            if (points.length === 1 || !lastPt || Math.hypot(lx - lastPt.x, ly - lastPt.y) > 4) {
-              points.push({ x: lx, y: ly });
-            }
-            if (!state.bossLasers) state.bossLasers = [];
-            state.bossLasers.push({
-              id: state.nextEntityId++,
-              points,
-              width: 22,
-              damage: Math.round(enemy.damage * 1.15),
-              elapsed: 0,
-              windup: 0.72,
-              duration: 1.12,
-              hitPlayer: false,
-            });
+            fireBossLasers(state, enemy, player);
           } else {
             const count = 4;
             const spd = 168;
@@ -290,7 +400,8 @@ export function stepBossBehavior(
           enemy.dashBouncesLeft = isGrand ? 1 : 0;
         }
         enemy.bossPatternIndex = (pattern + 1) % 4;
-        enemy.attackCooldown = isGrand ? 1.35 : 1.5;
+        const baseCd = isGrand ? 1.35 : 1.5;
+        enemy.attackCooldown = isGrand ? (phase >= 3 ? baseCd * 0.85 : baseCd) : phase >= 2 ? baseCd * 0.8 : baseCd;
       }
     }
   }

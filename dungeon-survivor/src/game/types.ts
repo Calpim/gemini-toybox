@@ -91,6 +91,7 @@ export interface EnemyState {
   isStairsGuard?: boolean;
   isRoomBoss?: boolean;
   isGrandBoss?: boolean;
+  bossPhase?: 1 | 2 | 3;
   bossPatternIndex?: number;
   dashState?: 'none' | 'windup' | 'dashing' | 'recovering';
   dashTimer?: number;
@@ -98,6 +99,8 @@ export interface EnemyState {
   dashDir?: Vec2;
   dashSpeed?: number;
   dashBouncesLeft?: number;
+  dashTurnsLeft?: number;
+  dashTurnTimer?: number;
   mortarCooldown?: number;
 }
 
@@ -272,6 +275,7 @@ export type SoundEventKind =
   | 'stairs_unlock'
   | 'boss_dash'
   | 'boss_intro'
+  | 'boss_phase'
   | 'gate_lock'
   | 'floor_clear';
 
@@ -325,5 +329,6 @@ export interface GameState {
   floorBannerTimer: number;
   bossIntroTriggered?: boolean;
   bossIntro?: BossIntroState | undefined;
+  hitStopTimer?: number;
   stats: GameStats;
 }

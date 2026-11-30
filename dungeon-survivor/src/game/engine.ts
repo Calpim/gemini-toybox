@@ -219,6 +219,7 @@ export function advanceToNextFloor(state: GameState): void {
   state.floorBannerTimer = 2.2;
   state.bossIntroTriggered = false;
   state.bossIntro = undefined;
+  state.hitStopTimer = 0;
   emitSound(state, 'floor_clear');
 
   if (state.floor === 11 && state.stats.clearTime10F === undefined) {
@@ -343,6 +344,11 @@ export function stepGame(state: GameState, rawInput: Vec2, dt: number): void {
     if (state.bossIntro.timer <= 0) {
       state.bossIntro = undefined;
     }
+    return;
+  }
+  if ((state.hitStopTimer ?? 0) > 0) {
+    state.hitStopTimer = Math.max(0, (state.hitStopTimer ?? 0) - clampedDt);
+    stepAmbientEffects(state, clampedDt);
     return;
   }
 
