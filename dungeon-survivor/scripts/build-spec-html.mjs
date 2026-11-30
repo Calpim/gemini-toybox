@@ -48,6 +48,7 @@ export {
   validateExtendedSpecs,
   validateInvariantTests,
   validateNoLineNumberRefs,
+  validateNoRawMarkdown,
   validateSymbolRefs,
 } from './spec-html/validator.mjs';
 

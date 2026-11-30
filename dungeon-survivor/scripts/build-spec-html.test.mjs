@@ -24,6 +24,7 @@ import {
   validateExtendedSpecs,
   validateInvariantTests,
   validateNoLineNumberRefs,
+  validateNoRawMarkdown,
   validateSymbolRefs,
 } from './build-spec-html.mjs';
 
@@ -738,5 +739,38 @@ stateDiagram-v2
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('detects raw backticks and raw ** outside code tags while ignoring code spans (sensitivity test)', () => {
+    const cleanHtml =
+      '<p>正常文: <code class="inline-code">a ** b</code> と <code class="inline-code">`x`</code> と <strong>太字</strong></p>';
+    const cleanResult = validateNoRawMarkdown(cleanHtml);
+    assert.equal(cleanResult.rawBacktickCount, 0);
+    assert.equal(cleanResult.rawBoldCount, 0);
+
+    const dirtyHtml = '<p>生バッククォート `PRM-30` と生太字 **強調** が残っている</p>';
+    const dirtyResult = validateNoRawMarkdown(dirtyHtml);
+    assert.equal(dirtyResult.rawBacktickCount, 2);
+    assert.equal(dirtyResult.rawBoldCount, 2);
+  });
+
+  it('ensures zero raw backticks and zero raw ** remain in generated project specs HTML', () => {
+    const biz = loadFeaturesFromDir(path.join(projectRoot, 'specs', 'business'));
+    const app = loadFeaturesFromDir(path.join(projectRoot, 'specs', 'app'));
+    const graph = buildTraceabilityGraph(biz, app);
+    const extendedSpecs = loadExtendedSpecs(projectRoot);
+    const html = renderHtml(graph, 'Dungeon Survivor — 仕様書ビューア', extendedSpecs);
+
+    const result = validateNoRawMarkdown(html);
+    assert.equal(
+      result.rawBacktickCount,
+      0,
+      `Found ${result.rawBacktickCount} raw backticks: ${JSON.stringify(result.backtickSamples)}`,
+    );
+    assert.equal(
+      result.rawBoldCount,
+      0,
+      `Found ${result.rawBoldCount} raw **: ${JSON.stringify(result.boldSamples)}`,
+    );
   });
 });
