@@ -708,4 +708,33 @@ describe('Equipment, loadout, and growth simulation', () => {
     expect(exitedLoopOnWall).toBe(true);
     expect(movedAfterExit).toBe(true);
   });
+
+  it('[APP-GRW-02 & DEC-36] immediately expands equipment slot when def_sensor Lv4/Lv5 discount lowers cost to current scrapExpandProgress', () => {
+    const state = createGameState({ seed: 7501 });
+    state.player.maxEquipSlots = 4;
+    state.player.scrapExpandProgress = 2; // 4->5 base cost is 3, Lv4 discount makes it 2
+    state.player.skillLevels = { def_sensor: 3 };
+    state.player.skillPoints = 4;
+
+    expect(upgradeSkillNode(state, 'def_sensor')).toBe(true); // Lv4 (cost 2 SP) -> expand cost becomes 2
+    expect(state.player.maxEquipSlots).toBe(5);
+    expect(state.player.scrapExpandProgress).toBe(0);
+    expect(state.soundEvents).toContain('level_up');
+
+    // At cap (5 slots), upgrading to Lv5 does not exceed MAX_EQUIP_SLOTS_CAP
+    state.player.scrapExpandProgress = 1;
+    expect(upgradeSkillNode(state, 'def_sensor')).toBe(true);
+    expect(state.player.maxEquipSlots).toBe(5);
+    expect(state.player.scrapExpandProgress).toBe(1);
+
+    // Carry-over surplus when progress exceeds discounted cost
+    const state2 = createGameState({ seed: 7502 });
+    state2.player.maxEquipSlots = 3;
+    state2.player.scrapExpandProgress = 2; // 3->4 discounted to 1, 4->5 discounted to 2 -> 1+2=3, so 3->4 consumes 1 and leaves 1
+    state2.player.skillLevels = { def_sensor: 3 };
+    state2.player.skillPoints = 2;
+    expect(upgradeSkillNode(state2, 'def_sensor')).toBe(true);
+    expect(state2.player.maxEquipSlots).toBe(4);
+    expect(state2.player.scrapExpandProgress).toBe(1);
+  });
 });

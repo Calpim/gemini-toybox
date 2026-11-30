@@ -218,7 +218,7 @@ function drawEnemyBody(ctx: CanvasRenderingContext2D, enemy: EnemyState, nowSec:
     ctx.beginPath();
     ctx.arc(0, 0, enemy.radius + (enemy.isRoomBoss ? 9 : 5), 0, Math.PI * 2);
     ctx.stroke();
-  } else if (enemy.dashState === 'recovering') {
+  } else if (enemy.dashState === 'recovering' || (enemy.stunTimer ?? 0) > 0) {
     const stunBlink = 0.45 + 0.55 * Math.sin(nowSec * 20);
     ctx.save();
     ctx.strokeStyle = `rgba(34, 211, 238, ${0.88 * stunBlink})`;

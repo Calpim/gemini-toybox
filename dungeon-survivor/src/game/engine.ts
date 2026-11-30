@@ -11,6 +11,7 @@ import {
   pickChestDrop,
   resolveEquipChoice,
   rollDropEquipmentLevel,
+  tryConsumeScrapExpand,
 } from './loadout';
 import {
   canUpgradeSkill,
@@ -252,6 +253,9 @@ export function upgradeSkillNode(state: GameState, nodeId: SkillNodeId): boolean
     life: 1.0,
     maxLife: 1.0,
   });
+  if (nodeId === 'def_sensor') {
+    tryConsumeScrapExpand(state, 'SENSOR DISCOUNT');
+  }
   return true;
 }
 

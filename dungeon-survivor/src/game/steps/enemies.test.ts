@@ -878,4 +878,101 @@ describe('Enemy AI, spawning, and boss simulation', () => {
     expect(b3State.bossLasers).toHaveLength(3);
     expect(b3State.mortarZones).toHaveLength(2);
   });
+
+  it('[DEC-36] applies 0.6s EMP stun on repulsor hit (including shooters, excluding bosses and normal dash windup/dashing)', () => {
+    // 1. Tank & non-dashing normal enemy get knocked back and stunned (movement + mortar/shot paused)
+    const stunState = createGameState({ seed: 9401, startFloor: 4 });
+    stunState.chests = [];
+    stunState.pickups = [];
+    stunState.map.tiles.fill('floor');
+    stunState.player.baseAttackCooldown = 999;
+    stunState.player.invulnTimer = 99;
+    stunState.player.skillLevels = { def_pulse: 1 };
+    stunState.player.repulsorCooldown = 0;
+
+    const tank = createEnemyByKind(9410, 'tank', stunState.player.x + 60, stunState.player.y, 4);
+    tank.awake = true;
+    tank.attackCooldown = 0.01;
+    const normal = createEnemyByKind(9411, 'normal', stunState.player.x - 60, stunState.player.y, 4);
+    normal.awake = true;
+    normal.dashState = 'none';
+    normal.dashCooldown = 99;
+    normal.attackCooldown = 0.01;
+    const shooter = createEnemyByKind(9412, 'shooter', stunState.player.x, stunState.player.y + 60, 4);
+    shooter.awake = true;
+    shooter.attackCooldown = 0.01;
+    stunState.enemies = [tank, normal, shooter];
+
+    stepGame(stunState, { x: 0, y: 0 }, 1 / 60);
+    expect(tank.x).toBeGreaterThan(stunState.player.x + 60);
+    expect(tank.stunTimer ?? 0).toBeCloseTo(0.6 - 1 / 60, 5);
+    expect(normal.x).toBeLessThan(stunState.player.x - 60);
+    expect(normal.stunTimer ?? 0).toBeCloseTo(0.6 - 1 / 60, 5);
+    // Shooter: knockback immune, but stunned
+    expect(shooter.y).toBe(stunState.player.y + 60);
+    expect(shooter.stunTimer ?? 0).toBeCloseTo(0.6 - 1 / 60, 5);
+    expect(stunState.mortarZones).toHaveLength(0);
+    expect(stunState.enemyProjectiles).toHaveLength(0);
+
+    // While stunned, tank/normal stay put and do not attack
+    const tankStunX = tank.x;
+    const normalStunX = normal.x;
+    stepGame(stunState, { x: 0, y: 0 }, 0.2);
+    expect(tank.x).toBe(tankStunX);
+    expect(normal.x).toBe(normalStunX);
+    expect(stunState.mortarZones).toHaveLength(0);
+    expect(stunState.enemyProjectiles).toHaveLength(0);
+
+    // 2. Normal enemy in windup or dashing is immune to both knockback and stun
+    const dashImmuneState = createGameState({ seed: 9402, startFloor: 4 });
+    dashImmuneState.chests = [];
+    dashImmuneState.pickups = [];
+    dashImmuneState.map.tiles.fill('floor');
+    dashImmuneState.player.baseAttackCooldown = 999;
+    dashImmuneState.player.invulnTimer = 99;
+    dashImmuneState.player.skillLevels = { def_pulse: 1 };
+    dashImmuneState.player.repulsorCooldown = 0;
+
+    const windupNormal = createEnemyByKind(9420, 'normal', dashImmuneState.player.x + 60, dashImmuneState.player.y, 4);
+    windupNormal.awake = true;
+    windupNormal.dashState = 'windup';
+    windupNormal.dashTimer = 0.4;
+    windupNormal.dashDir = { x: -1, y: 0 };
+
+    const dashingNormal = createEnemyByKind(9421, 'normal', dashImmuneState.player.x, dashImmuneState.player.y + 60, 4);
+    dashingNormal.awake = true;
+    dashingNormal.dashState = 'dashing';
+    dashingNormal.dashTimer = 0.25;
+    dashingNormal.dashDir = { x: 0, y: -1 };
+    dashingNormal.dashSpeed = 300;
+    dashImmuneState.enemies = [windupNormal, dashingNormal];
+
+    stepGame(dashImmuneState, { x: 0, y: 0 }, 1 / 60);
+    expect(windupNormal.x).toBe(dashImmuneState.player.x + 60);
+    expect(windupNormal.stunTimer ?? 0).toBe(0);
+    expect(windupNormal.dashState).toBe('windup');
+    // Dashing enemy moved toward player (y decreased) instead of being knocked back (+y)
+    expect(dashingNormal.y).toBeLessThan(dashImmuneState.player.y + 60);
+    expect(dashingNormal.stunTimer ?? 0).toBe(0);
+    expect(dashingNormal.dashState).toBe('dashing');
+
+    // 3. Boss is immune to both knockback and stun
+    const bossImmuneState = createGameState({ seed: 9403, startFloor: 3 });
+    bossImmuneState.bossIntroTriggered = true;
+    bossImmuneState.map.tiles.fill('floor');
+    bossImmuneState.player.baseAttackCooldown = 999;
+    bossImmuneState.player.invulnTimer = 99;
+    bossImmuneState.player.skillLevels = { def_pulse: 1 };
+    bossImmuneState.player.repulsorCooldown = 0;
+    const boss = mustDefined(bossImmuneState.enemies.find((e) => e.isRoomBoss));
+    bossImmuneState.enemies = [boss];
+    boss.awake = true;
+    boss.speed = 0;
+    boss.x = bossImmuneState.player.x + 60;
+    boss.y = bossImmuneState.player.y;
+
+    stepGame(bossImmuneState, { x: 0, y: 0 }, 1 / 60);
+    expect(boss.x).toBe(bossImmuneState.player.x + 60);
+    expect(boss.stunTimer ?? 0).toBe(0);
+  });
 });
