@@ -287,9 +287,6 @@ function spawnDashLandingBurst(state: GameState, enemy: EnemyState, isGrand: boo
 function finishBossDashSegment(state: GameState, enemy: EnemyState, isGrand: boolean): void {
   spawnDashLandingBurst(state, enemy, isGrand);
   if ((enemy.dashTurnsLeft ?? 0) > 0) {
-    const { player } = state;
-    const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-    enemy.dashDir = { x: Math.cos(angle), y: Math.sin(angle) };
     enemy.dashTurnsLeft = (enemy.dashTurnsLeft ?? 1) - 1;
     enemy.dashState = 'turn_windup';
     enemy.dashTimer = 0.42;
@@ -299,6 +296,18 @@ function finishBossDashSegment(state: GameState, enemy: EnemyState, isGrand: boo
   }
   enemy.dashState = 'recovering';
   enemy.dashTimer = isGrand ? 1.5 : 1.15;
+}
+
+function sweepBossTurnAim(enemy: EnemyState, player: GameState['player'], clampedDt: number): void {
+  if (!enemy.dashDir || (enemy.dashTimer ?? 0) <= 0.12) return;
+  const curAngle = Math.atan2(enemy.dashDir.y, enemy.dashDir.x);
+  const targetAngle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+  let diff = targetAngle - curAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const maxStep = 11 * clampedDt;
+  const nextAngle = Math.abs(diff) <= maxStep ? targetAngle : curAngle + Math.sign(diff) * maxStep;
+  enemy.dashDir = { x: Math.cos(nextAngle), y: Math.sin(nextAngle) };
 }
 
 export function stepBossBehavior(
@@ -365,6 +374,9 @@ export function stepBossBehavior(
   if (enemy.dashState === 'windup' || enemy.dashState === 'turn_windup') {
     const isTurnResume = enemy.dashState === 'turn_windup';
     enemy.dashTimer = Math.max(0, (enemy.dashTimer ?? 0) - clampedDt);
+    if (isTurnResume) {
+      sweepBossTurnAim(enemy, player, clampedDt);
+    }
     if ((enemy.dashTimer ?? 0) <= 0) {
       enemy.dashState = 'dashing';
       enemy.dashTimer = isTurnResume ? (isGrand ? 0.65 : 0.56) : isGrand ? 0.72 : 0.62;
