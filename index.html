@@ -159,10 +159,17 @@
     /* Visual Banner */
     .card-visual {
       position: relative;
-      aspect-ratio: 16 / 7.2;
+      aspect-ratio: 480 / 216;
       overflow: hidden;
-      background: #0f1530;
       border-bottom: 1px solid var(--border);
+    }
+
+    .card-visual--v {
+      background: #0f1530;
+    }
+
+    .card-visual--d {
+      background: #0b191d;
     }
 
     .card-visual svg {
@@ -173,6 +180,7 @@
 
     .card-visual .motion-target {
       transition: transform 0.35s ease;
+      transform-box: fill-box;
       transform-origin: center;
     }
 
@@ -283,6 +291,12 @@
       transform: scale(0.98);
     }
 
+    .btn:focus-visible,
+    .footer-link:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
     .btn-primary {
       flex: 1;
       color: #ffffff;
@@ -352,11 +366,11 @@
       }
 
       .site-header {
-        padding: 28px 0 22px;
+        padding: 20px 0 16px;
       }
 
       main {
-        padding: 24px 0 36px;
+        padding: 18px 0 28px;
       }
 
       .games-grid {
@@ -374,6 +388,26 @@
 
       .btn-secondary {
         flex: 0 0 auto;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .btn-secondary {
+        flex: 1 1 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .game-card,
+      .card-visual .motion-target,
+      .btn {
+        transition: none;
+      }
+
+      .game-card:hover,
+      .game-card:hover .card-visual .motion-target,
+      .btn:active {
+        transform: none;
       }
     }
   </style>
@@ -404,8 +438,8 @@
 
         <!-- 作品1: Vertical Survivor Rogue -->
         <article class="game-card">
-          <div class="card-visual" aria-hidden="true">
-            <svg viewBox="0 0 480 255" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <div class="card-visual card-visual--v" aria-hidden="true">
+            <svg viewBox="0 0 480 216" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <linearGradient id="bgV" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stop-color="#0f1530" />
@@ -416,39 +450,39 @@
                   <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.15" />
                 </linearGradient>
               </defs>
-              <rect width="480" height="255" fill="url(#bgV)" />
+              <rect width="480" height="216" fill="url(#bgV)" />
               <!-- Grid / Starfield -->
               <g stroke="#313b6e" stroke-width="1" opacity="0.45">
-                <line x1="120" y1="0" x2="120" y2="255" />
-                <line x1="240" y1="0" x2="240" y2="255" />
-                <line x1="360" y1="0" x2="360" y2="255" />
-                <line x1="0" y1="64" x2="480" y2="64" />
-                <line x1="0" y1="128" x2="480" y2="128" />
-                <line x1="0" y1="192" x2="480" y2="192" />
+                <line x1="120" y1="0" x2="120" y2="216" />
+                <line x1="240" y1="0" x2="240" y2="216" />
+                <line x1="360" y1="0" x2="360" y2="216" />
+                <line x1="0" y1="54" x2="480" y2="54" />
+                <line x1="0" y1="108" x2="480" y2="108" />
+                <line x1="0" y1="162" x2="480" y2="162" />
               </g>
               <!-- Defense Line -->
-              <line x1="24" y1="216" x2="456" y2="216" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 5" opacity="0.7" />
+              <line x1="24" y1="192" x2="456" y2="192" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 5" opacity="0.7" />
               <g class="motion-target">
                 <!-- Wing Lasers -->
-                <rect x="206" y="42" width="4" height="145" rx="2" fill="url(#laserV)" />
-                <rect x="270" y="42" width="4" height="145" rx="2" fill="url(#laserV)" />
-                <line x1="240" y1="184" x2="152" y2="72" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
-                <line x1="240" y1="184" x2="328" y2="78" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+                <rect x="206" y="34" width="4" height="128" rx="2" fill="url(#laserV)" />
+                <rect x="270" y="34" width="4" height="128" rx="2" fill="url(#laserV)" />
+                <line x1="240" y1="160" x2="152" y2="60" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+                <line x1="240" y1="160" x2="328" y2="66" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
                 <!-- Enemy Formation -->
                 <g fill="#fb7185" stroke="#fecdd3" stroke-width="1.5">
-                  <polygon points="152,54 166,76 138,76" transform="rotate(180 152 65)" />
-                  <polygon points="208,36 220,56 196,56" transform="rotate(180 208 46)" />
-                  <polygon points="272,44 284,64 260,64" transform="rotate(180 272 54)" />
-                  <polygon points="328,62 342,84 314,84" transform="rotate(180 328 73)" />
-                  <circle cx="110" cy="96" r="9" />
-                  <circle cx="372" cy="102" r="9" />
+                  <polygon points="152,44 166,64 138,64" transform="rotate(180 152 54)" />
+                  <polygon points="208,28 220,46 196,46" transform="rotate(180 208 37)" />
+                  <polygon points="272,36 284,54 260,54" transform="rotate(180 272 45)" />
+                  <polygon points="328,50 342,70 314,70" transform="rotate(180 328 60)" />
+                  <circle cx="110" cy="82" r="8" />
+                  <circle cx="372" cy="86" r="8" />
                 </g>
                 <!-- Impact rings -->
-                <circle cx="208" cy="56" r="14" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
-                <circle cx="328" cy="78" r="16" fill="none" stroke="#a5b4fc" stroke-width="1.5" opacity="0.65" />
+                <circle cx="208" cy="46" r="13" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+                <circle cx="328" cy="64" r="15" fill="none" stroke="#a5b4fc" stroke-width="1.5" opacity="0.65" />
                 <!-- Player Ship -->
-                <polygon points="240,168 258,202 240,195 222,202" fill="#e0e7ff" stroke="#818cf8" stroke-width="2" />
-                <circle cx="240" cy="187" r="4" fill="#38bdf8" />
+                <polygon points="240,144 258,176 240,169 222,176" fill="#e0e7ff" stroke="#818cf8" stroke-width="2" />
+                <circle cx="240" cy="162" r="4" fill="#38bdf8" />
               </g>
             </svg>
           </div>
@@ -481,44 +515,44 @@
 
         <!-- 作品2: Dungeon Survivor -->
         <article class="game-card">
-          <div class="card-visual" aria-hidden="true">
-            <svg viewBox="0 0 480 255" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <div class="card-visual card-visual--d" aria-hidden="true">
+            <svg viewBox="0 0 480 216" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <linearGradient id="bgD" x1="0" y1="0" x2="1" y2="1">
                   <stop offset="0%" stop-color="#0b191d" />
                   <stop offset="100%" stop-color="#132a30" />
                 </linearGradient>
               </defs>
-              <rect width="480" height="255" fill="url(#bgD)" />
-              <!-- Dungeon Rooms & Corridors -->
-              <g fill="#19353c" stroke="#2dd4bf" stroke-width="1.5" stroke-opacity="0.35">
-                <rect x="44" y="34" width="110" height="82" rx="6" />
-                <rect x="176" y="42" width="144" height="170" rx="8" />
-                <rect x="342" y="132" width="96" height="84" rx="6" />
-                <rect x="150" y="68" width="30" height="22" stroke="none" />
-                <rect x="316" y="160" width="30" height="22" stroke="none" />
-              </g>
-              <!-- Stairs Goal -->
-              <g transform="translate(376, 158)" stroke="#34d399" stroke-width="2" fill="none">
-                <rect x="0" y="0" width="28" height="28" rx="4" fill="#064e3b" />
-                <line x1="6" y1="20" x2="22" y2="20" />
-                <line x1="10" y1="14" x2="22" y2="14" />
-                <line x1="14" y1="8" x2="22" y2="8" />
-              </g>
+              <rect width="480" height="216" fill="url(#bgD)" />
               <g class="motion-target">
+                <!-- Dungeon Rooms & Corridors -->
+                <g fill="#19353c" stroke="#2dd4bf" stroke-width="1.5" stroke-opacity="0.35">
+                  <rect x="44" y="26" width="110" height="72" rx="6" />
+                  <rect x="176" y="30" width="144" height="156" rx="8" />
+                  <rect x="342" y="114" width="96" height="74" rx="6" />
+                  <rect x="150" y="54" width="30" height="20" stroke="none" />
+                  <rect x="316" y="138" width="30" height="20" stroke="none" />
+                </g>
+                <!-- Stairs Goal -->
+                <g transform="translate(376, 137)" stroke="#34d399" stroke-width="2" fill="none">
+                  <rect x="0" y="0" width="26" height="26" rx="4" fill="#064e3b" />
+                  <line x1="6" y1="19" x2="20" y2="19" />
+                  <line x1="9" y1="13" x2="20" y2="13" />
+                  <line x1="13" y1="7" x2="20" y2="7" />
+                </g>
                 <!-- Orbit Shield Ring & Bits -->
-                <circle cx="248" cy="127" r="46" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.55" />
-                <circle cx="248" cy="81" r="6" fill="#5eead4" />
-                <circle cx="294" cy="127" r="6" fill="#5eead4" />
-                <circle cx="248" cy="173" r="6" fill="#5eead4" />
-                <circle cx="202" cy="127" r="6" fill="#5eead4" />
+                <circle cx="248" cy="108" r="42" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.55" />
+                <circle cx="248" cy="66" r="5.5" fill="#5eead4" />
+                <circle cx="290" cy="108" r="5.5" fill="#5eead4" />
+                <circle cx="248" cy="150" r="5.5" fill="#5eead4" />
+                <circle cx="206" cy="108" r="5.5" fill="#5eead4" />
                 <!-- Core Shots -->
-                <line x1="248" y1="127" x2="114" y2="78" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="8 6" />
-                <circle cx="114" cy="78" r="9" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
-                <circle cx="292" cy="74" r="8" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
-                <circle cx="212" cy="186" r="8" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <line x1="248" y1="108" x2="114" y2="64" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="8 6" />
+                <circle cx="114" cy="64" r="8.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <circle cx="292" cy="60" r="7.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <circle cx="212" cy="160" r="7.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
                 <!-- Player -->
-                <circle cx="248" cy="127" r="12" fill="#ccfbf1" stroke="#14b8a6" stroke-width="3" />
+                <circle cx="248" cy="108" r="11" fill="#ccfbf1" stroke="#14b8a6" stroke-width="3" />
               </g>
             </svg>
           </div>
@@ -558,7 +592,7 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>インストール不要・ブラウザ完結のWebゲームコレクション</span>
+      <span>© 2026 Gemini's Toybox</span>
       <a href="https://github.com/Calpim/gemini-toybox" target="_blank" rel="noopener noreferrer" class="footer-link">
         <span>GitHub</span>
         <span aria-hidden="true">↗</span>
