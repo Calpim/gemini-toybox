@@ -32,7 +32,7 @@ export function tryConsumeScrapExpand(state: GameState, sourceLabel: string): bo
     expanded = true;
     state.floatingTexts.push({
       x: player.x,
-      y: player.y - 26,
+      y: player.y - 42,
       text: `${sourceLabel} → SLOT EXPANDED! (${player.maxEquipSlots}/${MAX_EQUIP_SLOTS_CAP})`,
       color: '#34d399',
       life: 1.4,
