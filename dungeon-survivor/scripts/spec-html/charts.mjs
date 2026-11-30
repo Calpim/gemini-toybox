@@ -1,12 +1,38 @@
+function parseExpCurveParams(prm04) {
+  const expInitMatch = prm04.match(/(\d+(?:\.\d+)?)/);
+  const expMultMatch = prm04.match(/×\s*(\d+(?:\.\d+)?)/);
+  const expLinearStepMatch = prm04.match(/\+\s*(\d+(?:\.\d+)?)/);
+  const expLinearFromLvMatch = prm04.match(/Lv(\d+)\s*以降/);
+  return {
+    expInit: expInitMatch ? Number(expInitMatch[1]) : 25,
+    expMult: expMultMatch ? Number(expMultMatch[1]) : 1.22,
+    expLinearStep: expLinearStepMatch ? Number(expLinearStepMatch[1]) : 220,
+    expLinearFromLv: expLinearFromLvMatch ? Number(expLinearFromLvMatch[1]) : 16,
+  };
+}
+
+function buildExpCurveRows(p, maxLv = 25) {
+  const expRows = [];
+  let nextExp = p.expInit;
+  let cumExp = 0;
+  for (let lv = 1; lv <= maxLv; lv++) {
+    expRows.push({
+      lv,
+      expToNext: nextExp,
+      cumExp,
+    });
+    cumExp += nextExp;
+    const nextLv = lv + 1;
+    nextExp = nextLv >= p.expLinearFromLv ? nextExp + p.expLinearStep : Math.round(nextExp * p.expMult);
+  }
+  return expRows;
+}
+
 export function extractFormulaParamValues(parameters) {
   const byId = new Map((parameters?.items || []).map((p) => [p.id, String(p.value || '')]));
   const getVal = (id) => byId.get(id) || '';
 
-  const prm04 = getVal('PRM-04');
-  const expInitMatch = prm04.match(/(\d+(?:\.\d+)?)/);
-  const expMultMatch = prm04.match(/×\s*(\d+(?:\.\d+)?)/);
-  const expInit = expInitMatch ? Number(expInitMatch[1]) : 25;
-  const expMult = expMultMatch ? Number(expMultMatch[1]) : 1.22;
+  const { expInit, expMult, expLinearStep, expLinearFromLv } = parseExpCurveParams(getVal('PRM-04'));
 
   const prm06 = getVal('PRM-06');
   const maxTargetMatch = prm06.match(/(\d+(?:\.\d+)?)/);
@@ -125,6 +151,8 @@ export function extractFormulaParamValues(parameters) {
   return {
     expInit,
     expMult,
+    expLinearStep,
+    expLinearFromLv,
     maxTargetRange,
     spCostLv1_3,
     spCostLv4,
@@ -166,19 +194,8 @@ export function extractFormulaParamValues(parameters) {
 export function buildFormulaChartsData(parameters) {
   const p = extractFormulaParamValues(parameters);
 
-  // 1. EXP curve (Lv 1..15)
-  const expRows = [];
-  let nextExp = p.expInit;
-  let cumExp = 0;
-  for (let lv = 1; lv <= 15; lv++) {
-    expRows.push({
-      lv,
-      expToNext: nextExp,
-      cumExp,
-    });
-    cumExp += nextExp;
-    nextExp = Math.round(nextExp * p.expMult);
-  }
+  // 1. EXP curve (Lv 1..25)
+  const expRows = buildExpCurveRows(p, 25);
 
   // 2. Main Weapon (Core Shot) growth
   const coreShotRows = [];
@@ -305,7 +322,7 @@ export function buildFormulaChartsData(parameters) {
       formulaIds: ['FML-01'],
       paramRefs: ['PRM-04'],
       title: '必要経験値カーブ（FML-01）',
-      formulaExpr: `expToNext(1) = PRM-04[初期=${p.expInit}], expToNext(Lv) = round(expToNext(Lv-1) × PRM-04[倍率=${p.expMult}])`,
+      formulaExpr: `expToNext(1) = PRM-04[初期=${p.expInit}], Lv<${p.expLinearFromLv}は round(prev × PRM-04[倍率=${p.expMult}]), Lv${p.expLinearFromLv}+は prev + PRM-04[+${p.expLinearStep}]`,
       xLabel: 'lv',
       series: [
         { key: 'expToNext', label: '次Lv必要EXP', color: '#38bdf8', unit: 'EXP' },
