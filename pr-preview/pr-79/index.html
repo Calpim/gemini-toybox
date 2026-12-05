@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gemini's Toybox — ブラウザで遊べるミニゲーム集</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f5f0;
+      --surface: #ffffff;
+      --surface-subtle: #efede6;
+      --ink: #14161c;
+      --muted: #525866;
+      --border: #e3dfd5;
+      --border-strong: #cfc9bc;
+
+      --accent-v: #4338ca;
+      --accent-v-hover: #3730a3;
+      --accent-v-soft: #eef2ff;
+
+      --accent-d: #0f766e;
+      --accent-d-hover: #115e59;
+      --accent-d-soft: #f0fdfa;
+
+      --font-display: 'Space Grotesk', 'Noto Sans JP', system-ui, sans-serif;
+      --font-body: 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+
+      --text-heading: 1.375rem;
+      --text-body: 0.9375rem;
+      --text-sm: 0.8125rem;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image: radial-gradient(circle at 15% 0%, rgba(67, 56, 202, 0.05) 0%, transparent 45%),
+        radial-gradient(circle at 85% 10%, rgba(15, 118, 110, 0.05) 0%, transparent 45%);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: var(--text-body);
+      line-height: 1.65;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Header */
+    .site-header {
+      padding: 26px 0 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .eyebrow-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    }
+
+    .site-title {
+      margin: 0 0 8px;
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 2.875rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .site-lead {
+      margin: 0;
+      max-width: 66ch;
+      color: var(--muted);
+      font-size: var(--text-body);
+    }
+
+    /* Main Gallery */
+    main {
+      flex: 1;
+      padding: 22px 0 32px;
+    }
+
+    .section-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .section-count {
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .game-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 1px 2px rgba(20, 22, 28, 0.04), 0 8px 24px rgba(20, 22, 28, 0.04);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+      box-shadow: 0 4px 12px rgba(20, 22, 28, 0.06), 0 16px 36px rgba(20, 22, 28, 0.08);
+    }
+
+    /* Visual Banner */
+    .card-visual {
+      position: relative;
+      aspect-ratio: 480 / 216;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-visual--v {
+      background: #0f1530;
+    }
+
+    .card-visual--d {
+      background: #0b191d;
+    }
+
+    .card-visual svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-visual .motion-target {
+      transition: transform 0.35s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .game-card:hover .card-visual .motion-target {
+      transform: scale(1.04);
+    }
+
+    /* Card Body */
+    .card-body {
+      padding: 18px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 8px;
+    }
+
+    .genre-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: var(--text-sm);
+      font-weight: 700;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+
+    .genre-pill--v {
+      background: var(--accent-v-soft);
+      color: var(--accent-v);
+    }
+
+    .genre-pill--d {
+      background: var(--accent-d-soft);
+      color: var(--accent-d);
+    }
+
+    .meta-note {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .card-title {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: var(--text-heading);
+      font-weight: 700;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .card-desc {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: var(--text-body);
+      flex: 1;
+    }
+
+    .feature-list {
+      list-style: none;
+      margin: 0 0 18px;
+      padding: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .feature-list li {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      color: var(--ink);
+      font-size: var(--text-sm);
+      font-weight: 500;
+    }
+
+    .card-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: var(--text-body);
+      font-weight: 700;
+      text-decoration: none;
+      transition: background-color 0.18s ease, transform 0.12s ease, border-color 0.18s ease;
+      cursor: pointer;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:focus-visible,
+    .footer-link:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      color: #ffffff;
+    }
+
+    .btn-primary--v {
+      background: var(--accent-v);
+    }
+
+    .btn-primary--v:hover {
+      background: var(--accent-v-hover);
+    }
+
+    .btn-primary--d {
+      background: var(--accent-d);
+    }
+
+    .btn-primary--d:hover {
+      background: var(--accent-d-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      font-size: var(--text-sm);
+      padding: 12px 14px;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-subtle);
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 28px;
+      font-size: var(--text-sm);
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer-link {
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .footer-link:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 0 16px;
+      }
+
+      .site-header {
+        padding: 20px 0 16px;
+      }
+
+      main {
+        padding: 18px 0 28px;
+      }
+
+      .games-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      .card-body {
+        padding: 18px 18px 20px;
+      }
+
+      .card-actions {
+        flex-wrap: wrap;
+      }
+
+      .btn-secondary {
+        flex: 0 0 auto;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .btn-secondary {
+        flex: 1 1 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .game-card,
+      .card-visual .motion-target,
+      .btn {
+        transition: none;
+      }
+
+      .game-card:hover,
+      .game-card:hover .card-visual .motion-target,
+      .btn:active {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>ブラウザで遊べるミニゲーム集</span>
+      </div>
+      <h1 class="site-title">GEMINI'S TOYBOX</h1>
+      <p class="site-lead">
+        インストール不要、ブラウザを開くだけですぐに遊べるオリジナルWebゲームを収録しています。PC・スマートフォンどちらからでもプレイできます。
+      </p>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="section-bar">
+        <h2 class="section-title">収録ゲーム一覧</h2>
+        <span class="section-count">2タイトル公開中</span>
+      </div>
+
+      <div class="games-grid">
+
+        <!-- 作品1: Vertical Survivor Rogue -->
+        <article class="game-card">
+          <div class="card-visual card-visual--v" aria-hidden="true">
+            <svg viewBox="0 0 480 216" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="bgV" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0f1530" />
+                  <stop offset="100%" stop-color="#1b2248" />
+                </linearGradient>
+                <linearGradient id="laserV" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#818cf8" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.15" />
+                </linearGradient>
+              </defs>
+              <rect width="480" height="216" fill="url(#bgV)" />
+              <!-- Grid / Starfield -->
+              <g stroke="#313b6e" stroke-width="1" opacity="0.45">
+                <line x1="120" y1="0" x2="120" y2="216" />
+                <line x1="240" y1="0" x2="240" y2="216" />
+                <line x1="360" y1="0" x2="360" y2="216" />
+                <line x1="0" y1="54" x2="480" y2="54" />
+                <line x1="0" y1="108" x2="480" y2="108" />
+                <line x1="0" y1="162" x2="480" y2="162" />
+              </g>
+              <!-- Defense Line -->
+              <line x1="24" y1="192" x2="456" y2="192" stroke="#6366f1" stroke-width="2" stroke-dasharray="6 5" opacity="0.7" />
+              <g class="motion-target">
+                <!-- Wing Lasers -->
+                <rect x="206" y="34" width="4" height="128" rx="2" fill="url(#laserV)" />
+                <rect x="270" y="34" width="4" height="128" rx="2" fill="url(#laserV)" />
+                <line x1="240" y1="160" x2="152" y2="60" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+                <line x1="240" y1="160" x2="328" y2="66" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.8" />
+                <!-- Enemy Formation -->
+                <g fill="#fb7185" stroke="#fecdd3" stroke-width="1.5">
+                  <polygon points="152,44 166,64 138,64" transform="rotate(180 152 54)" />
+                  <polygon points="208,28 220,46 196,46" transform="rotate(180 208 37)" />
+                  <polygon points="272,36 284,54 260,54" transform="rotate(180 272 45)" />
+                  <polygon points="328,50 342,70 314,70" transform="rotate(180 328 60)" />
+                  <circle cx="110" cy="82" r="8" />
+                  <circle cx="372" cy="86" r="8" />
+                </g>
+                <!-- Impact rings -->
+                <circle cx="208" cy="46" r="13" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.75" />
+                <circle cx="328" cy="64" r="15" fill="none" stroke="#a5b4fc" stroke-width="1.5" opacity="0.65" />
+                <!-- Player Ship -->
+                <polygon points="240,144 258,176 240,169 222,176" fill="#e0e7ff" stroke="#818cf8" stroke-width="2" />
+                <circle cx="240" cy="162" r="4" fill="#38bdf8" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="card-body">
+            <div class="card-meta">
+              <span class="genre-pill genre-pill--v">縦型防衛シューティング</span>
+              <span class="meta-note">1プレイ目安 3〜5分</span>
+            </div>
+
+            <h3 class="card-title">Vertical Survivor Rogue</h3>
+            <p class="card-desc">
+              片手スワイプで自機を動かし、迫り来る敵の編隊を防衛ラインの手前で迎え撃つアクションゲーム。7種類のスキル強化を組み合わせながらハイスコアを目指そう。
+            </p>
+
+            <ul class="feature-list">
+              <li>片手スワイプ操作</li>
+              <li>7種のスキル強化</li>
+              <li>BGM・効果音付き</li>
+            </ul>
+
+            <div class="card-actions">
+              <a href="./vertical-survivor-rogue/" class="btn btn-primary btn-primary--v">
+                <span>ゲームを遊ぶ</span>
+                <span aria-hidden="true">▶</span>
+              </a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 作品2: Dungeon Survivor -->
+        <article class="game-card">
+          <div class="card-visual card-visual--d" aria-hidden="true">
+            <svg viewBox="0 0 480 216" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="bgD" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0b191d" />
+                  <stop offset="100%" stop-color="#132a30" />
+                </linearGradient>
+              </defs>
+              <rect width="480" height="216" fill="url(#bgD)" />
+              <g class="motion-target">
+                <!-- Dungeon Rooms & Corridors -->
+                <g fill="#19353c" stroke="#2dd4bf" stroke-width="1.5" stroke-opacity="0.35">
+                  <rect x="44" y="26" width="110" height="72" rx="6" />
+                  <rect x="176" y="30" width="144" height="156" rx="8" />
+                  <rect x="342" y="114" width="96" height="74" rx="6" />
+                  <rect x="150" y="54" width="30" height="20" stroke="none" />
+                  <rect x="316" y="138" width="30" height="20" stroke="none" />
+                </g>
+                <!-- Stairs Goal -->
+                <g transform="translate(376, 137)" stroke="#34d399" stroke-width="2" fill="none">
+                  <rect x="0" y="0" width="26" height="26" rx="4" fill="#064e3b" />
+                  <line x1="6" y1="19" x2="20" y2="19" />
+                  <line x1="9" y1="13" x2="20" y2="13" />
+                  <line x1="13" y1="7" x2="20" y2="7" />
+                </g>
+                <!-- Orbit Shield Ring & Bits -->
+                <circle cx="248" cy="108" r="42" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.55" />
+                <circle cx="248" cy="66" r="5.5" fill="#5eead4" />
+                <circle cx="290" cy="108" r="5.5" fill="#5eead4" />
+                <circle cx="248" cy="150" r="5.5" fill="#5eead4" />
+                <circle cx="206" cy="108" r="5.5" fill="#5eead4" />
+                <!-- Core Shots -->
+                <line x1="248" y1="108" x2="114" y2="64" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="8 6" />
+                <circle cx="114" cy="64" r="8.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <circle cx="292" cy="60" r="7.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <circle cx="212" cy="160" r="7.5" fill="#fb923c" stroke="#fed7aa" stroke-width="1.5" />
+                <!-- Player -->
+                <circle cx="248" cy="108" r="11" fill="#ccfbf1" stroke="#14b8a6" stroke-width="3" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="card-body">
+            <div class="card-meta">
+              <span class="genre-pill genre-pill--d">ダンジョン探索ローグライト</span>
+              <span class="meta-note">PC / スマホ対応</span>
+            </div>
+
+            <h3 class="card-title">Dungeon Survivor</h3>
+            <p class="card-desc">
+              遊ぶたびに形が変わるダンジョンを探索し、自動で敵を迎え撃つ装備やスキルを強化してボスに挑む見下ろし型アクション。ビルドを組み立てて最深部を目指そう。
+            </p>
+
+            <ul class="feature-list">
+              <li>毎回変わるダンジョン</li>
+              <li>5種の自動迎撃装備</li>
+              <li>スキルツリー強化</li>
+            </ul>
+
+            <div class="card-actions">
+              <a href="./dungeon-survivor/" class="btn btn-primary btn-primary--d">
+                <span>ゲームを遊ぶ</span>
+                <span aria-hidden="true">▶</span>
+              </a>
+              <a href="./dungeon-survivor/specs.html" class="btn btn-secondary">
+                仕様書を見る
+              </a>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© 2026 Gemini's Toybox</span>
+      <a href="https://github.com/Calpim/gemini-toybox" target="_blank" rel="noopener noreferrer" class="footer-link">
+        <span>GitHub</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+  </footer>
+
+</body>
+</html>
