@@ -44,7 +44,13 @@ export {
   parseStatusOrigin,
   resolveDecisionAddendums,
 } from './spec-html/parser.mjs';
-export { renderFormulaExpression, renderHtml, renderInlineCodeText } from './spec-html/renderer.mjs';
+export {
+  renderFormulaExpression,
+  renderHtml,
+  renderInlineCodeText,
+  renderParameterValue,
+} from './spec-html/renderer.mjs';
+export { parseStateDiagram, renderStateDiagram } from './spec-html/stateDiagram.mjs';
 export {
   validateExtendedSpecs,
   validateInvariantTests,

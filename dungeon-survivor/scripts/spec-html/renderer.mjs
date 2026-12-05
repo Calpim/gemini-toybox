@@ -1,5 +1,6 @@
 import { buildFormulaChartsData } from './charts.mjs';
 import { resolveDecisionAddendums } from './parser.mjs';
+import { renderStateDiagram } from './stateDiagram.mjs';
 import { validateExtendedSpecs } from './validator.mjs';
 
 const REPO_SPEC_BLOB_BASE = 'https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/';
@@ -92,8 +93,8 @@ export function renderInlineCodeText(text) {
   return withBold.replaceAll(new RegExp(`${tokenPrefix}(\\d+)@@`, 'g'), (_, idx) => codeTokens[Number(idx)]);
 }
 
-const OPEN_BRACKETS = new Set(['(', '[', '（', '［']);
-const CLOSE_BRACKETS = new Set([')', ']', '）', '］']);
+const OPEN_BRACKETS = new Set(['(', '[', '{', '（', '［']);
+const CLOSE_BRACKETS = new Set([')', ']', '}', '）', '］']);
 
 function splitTopLevel(str, delimiters) {
   const parts = [];
@@ -229,6 +230,91 @@ export function renderFormulaExpression(text) {
     .join('');
 }
 
+function isScalarParamValue(inner) {
+  return inner.length > 0 && inner.length <= 18 && !/[\s｜/()（）[\]［］]/.test(inner);
+}
+
+function formatParamItem(itemText) {
+  const colonIdx = findTopLevelColonIndexes(itemText)[0];
+  if (colonIdx !== undefined) {
+    const key = itemText.slice(0, colonIdx).trim();
+    const body = itemText.slice(colonIdx + 1).trim();
+    if (key.length >= 1 && key.length <= 28 && body && !/[=?[\]［］,、。]/.test(key)) {
+      return `<span class="param-key">${escapeHtml(key)}</span><span class="param-sep">: </span><span class="param-body">${renderInlineCodeText(body)}</span>`;
+    }
+    return renderInlineCodeText(itemText);
+  }
+  const fnMatch = itemText.match(/^([A-Za-z0-9_]+(?:[^\s(（:：/]{0,8})?)(\([\s\S]+\)|（[\s\S]+）)$/);
+  if (fnMatch) {
+    return `<span class="param-key">${escapeHtml(fnMatch[1])}</span><span class="param-body">${renderInlineCodeText(fnMatch[2])}</span>`;
+  }
+  return renderInlineCodeText(itemText);
+}
+
+export function renderParameterValue(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+
+  const singleCodeMatch = raw.match(/^`([^`]+)`$/);
+  if (singleCodeMatch) {
+    const inner = singleCodeMatch[1].trim();
+    if (isScalarParamValue(inner)) {
+      return `<span class="param-val param-val-scalar"><code class="inline-code">${escapeHtml(inner)}</code></span>`;
+    }
+    const groups = splitTopLevel(inner, ['｜']);
+    if (groups.length <= 1) {
+      const items = splitTopLevel(groups[0] || inner, [' / ']);
+      if (items.length <= 1) {
+        return `<div class="param-val param-val-single">${formatParamItem(items[0] || inner)}</div>`;
+      }
+      return `<div class="param-val param-val-list">${items
+        .map((it) => `<div class="param-item">${formatParamItem(it)}</div>`)
+        .join('')}</div>`;
+    }
+    return `<div class="param-val param-val-structured">${groups
+      .map((g) => {
+        const items = splitTopLevel(g, [' / ']);
+        return `<div class="param-group">${items
+          .map((it) => `<div class="param-item">${formatParamItem(it)}</div>`)
+          .join('')}</div>`;
+      })
+      .join('')}</div>`;
+  }
+
+  const mixedMatch = raw.match(/^`([^`]+)`\s*（([\s\S]+)）$/);
+  if (mixedMatch) {
+    const lead = mixedMatch[1].trim();
+    const note = mixedMatch[2].trim();
+    const noteItems = splitTopLevel(note, [' / ']);
+    return `<div class="param-val param-val-mixed">
+      <div class="param-val-lead"><code class="inline-code">${escapeHtml(lead)}</code></div>
+      <div class="param-val-note">${noteItems
+        .map((it) => `<div class="param-note-item">${renderInlineCodeText(it)}</div>`)
+        .join('')}</div>
+    </div>`;
+  }
+
+  return `<span class="param-val">${renderInlineCodeText(raw)}</span>`;
+}
+
+function renderDocTableShell(sectionKey, tableHtml, emptyMessage) {
+  return `
+    <div class="doc-table-shell" data-table-shell="${escapeHtml(sectionKey)}">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="${escapeHtml(sectionKey)}">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          ${tableHtml}
+          <div class="section-empty hidden" data-empty-for="${escapeHtml(sectionKey)}">${escapeHtml(emptyMessage)}</div>
+        </div>
+      </div>
+    </div>`;
+}
+
 function renderGlossarySection(glossary) {
   if (!glossary) return '';
   const rows = glossary.items
@@ -245,21 +331,21 @@ function renderGlossarySection(glossary) {
     )
     .join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>用語 / 別名</th><th>定義</th><th>状態</th><th>関連ID</th><th>出典・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-glossary" class="doc-section" data-section-name="glossary">
     <div class="section-head">
       <h2>用語集 <span class="section-count" data-section-count="glossary">(${glossary.items.length}件)</span></h2>
       ${renderSourceLink(glossary.relativePath, '')}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>用語 / 別名</th><th>定義</th><th>状態</th><th>関連ID</th><th>出典・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="glossary">該当する用語はありません。</div>
-    </div>
+    ${renderDocTableShell('glossary', tableHtml, '該当する用語はありません。')}
   </section>`;
 }
 
@@ -272,7 +358,7 @@ function renderParametersSection(parameters) {
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td class="col-cat"><span class="cat-label">${escapeHtml(item.category)}</span></td>
         <td class="col-term"><strong>${renderInlineCodeText(item.name)}</strong></td>
-        <td class="col-num"><span class="param-val">${renderInlineCodeText(item.value)}</span></td>
+        <td class="col-num">${renderParameterValue(item.value)}</td>
         <td class="col-unit">${renderInlineCodeText(item.unit)}</td>
         <td class="col-prose">${item.goal ? `<div class="note-text">${renderInlineCodeText(item.goal)}</div>` : '<span class="muted-text empty-goal">（空欄・人間確認待ち）</span>'}</td>
         <td class="col-status">${renderStatusBadge(item.status, item.statusOrigin)}</td>
@@ -282,21 +368,21 @@ function renderParametersSection(parameters) {
     )
     .join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>カテゴリ</th><th>パラメータ名</th><th>現行値</th><th>単位・形式</th><th>狙い（体験目標）</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-parameters" class="doc-section" data-section-name="parameters">
     <div class="section-head">
       <h2>パラメータ表 <span class="section-count" data-section-count="parameters">(${parameters.items.length}件)</span></h2>
       ${renderSourceLink(parameters.relativePath, '')}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>カテゴリ</th><th>パラメータ名</th><th>現行値</th><th>単位・形式</th><th>狙い（体験目標）</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="parameters">該当するパラメータはありません。</div>
-    </div>
+    ${renderDocTableShell('parameters', tableHtml, '該当するパラメータはありません。')}
   </section>`;
 }
 
@@ -347,14 +433,22 @@ function renderFormulasSection(formulas, parameters) {
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td class="col-term"><strong>${renderInlineCodeText(item.name)}</strong></td>
         <td class="col-formula"><div class="formula-expr">${renderFormulaExpression(item.formula)}</div></td>
-        <td>${renderInlineCodeText(item.inputs)}</td>
-        <td>${renderInlineCodeText(item.output)}</td>
+        <td class="col-inputs">${renderInlineCodeText(item.inputs)}</td>
+        <td class="col-output">${renderInlineCodeText(item.output)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.codeRef ? `<div class="sub-code">${renderInlineCodeText(item.codeRef)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
       </tr>`,
     )
     .join('');
+
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>名称</th><th>式（PRM参照）</th><th>入力</th><th>出力と単位</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
 
   return `
   <section id="sec-formulas" class="doc-section" data-section-name="formulas">
@@ -365,15 +459,7 @@ function renderFormulasSection(formulas, parameters) {
     <div class="formula-charts-grid" id="formulaChartsGrid">
       ${chartsHtml}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>名称</th><th>式（PRM参照）</th><th>入力</th><th>出力と単位</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="formulas">該当する計算式はありません。</div>
-    </div>
+    ${renderDocTableShell('formulas', tableHtml, '該当する計算式はありません。')}
   </section>`;
 }
 
@@ -393,21 +479,21 @@ function renderOpenQuestionsSection(openQuestions) {
     )
     .join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>論点</th><th>状態</th><th>関連ID（相互リンク）</th><th>決めるタイミング・トリガー</th><th>保留している間の影響・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-open-questions" class="doc-section" data-section-name="open-questions">
     <div class="section-head">
       <h2>未決事項リスト <span class="section-count" data-section-count="open-questions">(${openQuestions.items.length}件)</span></h2>
       ${renderSourceLink(openQuestions.relativePath, '')}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>論点</th><th>状態</th><th>関連ID（相互リンク）</th><th>決めるタイミング・トリガー</th><th>保留している間の影響・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="open-questions">該当する未決事項はありません。</div>
-    </div>
+    ${renderDocTableShell('open-questions', tableHtml, '該当する未決事項はありません。')}
   </section>`;
 }
 
@@ -426,6 +512,14 @@ function renderNonGoalsSection(nonGoals) {
     )
     .join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>やらないこと</th><th>理由</th><th>状態</th><th>関連ID・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-non-goals" class="doc-section" data-section-name="non-goals">
     <div class="section-head">
@@ -433,29 +527,25 @@ function renderNonGoalsSection(nonGoals) {
       ${renderSourceLink(nonGoals.relativePath, '')}
     </div>
     <div class="nongoal-banner"><strong>宣言:</strong> ${renderInlineCodeText(nonGoals.declaration)}</div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>やらないこと</th><th>理由</th><th>状態</th><th>関連ID・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="non-goals">該当する項目はありません。</div>
-    </div>
+    ${renderDocTableShell('non-goals', tableHtml, '該当する項目はありません。')}
   </section>`;
 }
 
 function renderStateTransitionsSection(stateTransitions) {
   if (!stateTransitions) return '';
   const mermaidSrc = stateTransitions.mermaidBlocks[0] || '';
+  const structured = mermaidSrc
+    ? renderStateDiagram(mermaidSrc, stateTransitions.items)
+    : { rendered: false, html: '' };
+
   const rows = stateTransitions.items
     .map(
       (item) => `
       <tr id="${escapeHtml(item.id)}" class="spec-row ${item.isUndefined ? 'row-undefined' : ''}" data-section="transitions" data-status="${escapeHtml(item.status)}" data-undefined="${item.isUndefined ? 'true' : 'false'}" data-item-id="${escapeHtml(item.id)}" data-source-file="${escapeHtml(item.sourceFile)}">
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
-        <td>${renderInlineCodeText(item.from)}</td>
-        <td>${renderInlineCodeText(item.trigger)}</td>
-        <td>${item.isUndefined ? `<span class="undef-label">${renderInlineCodeText(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
+        <td class="col-state">${renderInlineCodeText(item.from)}</td>
+        <td class="col-prose">${renderInlineCodeText(item.trigger)}</td>
+        <td class="col-state">${item.isUndefined ? `<span class="undef-label">${renderInlineCodeText(item.to)}</span>` : renderInlineCodeText(item.to)}</td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.note ? `<div class="note-text">${renderInlineCodeText(item.note)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
@@ -463,35 +553,42 @@ function renderStateTransitionsSection(stateTransitions) {
     )
     .join('');
 
+  const diagramHtml = mermaidSrc
+    ? structured.rendered
+      ? `<div class="mermaid-block">
+          <div class="mermaid-toolbar">
+            <span id="mermaidStatus" class="mermaid-status">構造化状態遷移図を表示中（非対応構文時は Mermaid / ソースへフォールバック）</span>
+            <button type="button" id="toggleMermaidSourceBtn" class="mini-btn">Mermaid ソース表示切替</button>
+          </div>
+          <div id="mermaidDiagram" class="mermaid-diagram mermaid-diagram-structured" data-diagram-mode="structured">${structured.html}</div>
+          <pre id="mermaidSource" class="mermaid-source hidden"><code>${escapeHtml(mermaidSrc)}</code></pre>
+        </div>`
+      : `<div class="mermaid-block">
+          <div class="mermaid-toolbar">
+            <span id="mermaidStatus" class="mermaid-status">Mermaid 図を描画中（失敗時はソース表示に自動切替）</span>
+            <button type="button" id="toggleMermaidSourceBtn" class="mini-btn">Mermaid ソース表示切替</button>
+          </div>
+          <div id="mermaidDiagram" class="mermaid-diagram hidden"></div>
+          <pre id="mermaidSource" class="mermaid-source"><code>${escapeHtml(mermaidSrc)}</code></pre>
+        </div>`
+    : '';
+
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>遷移元</th><th>トリガー・条件</th><th>遷移先</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-state-transitions" class="doc-section" data-section-name="transitions">
     <div class="section-head">
       <h2>状態遷移図 <span class="section-count" data-section-count="transitions">(${stateTransitions.items.length}件)</span></h2>
       ${renderSourceLink(stateTransitions.relativePath, '')}
     </div>
-
-    ${
-      mermaidSrc
-        ? `<div class="mermaid-block">
-            <div class="mermaid-toolbar">
-              <span id="mermaidStatus" class="mermaid-status">Mermaid 図を描画中（失敗時はソース表示に自動切替）</span>
-              <button type="button" id="toggleMermaidSourceBtn" class="mini-btn">Mermaid ソース表示切替</button>
-            </div>
-            <div id="mermaidDiagram" class="mermaid-diagram hidden"></div>
-            <pre id="mermaidSource" class="mermaid-source"><code>${escapeHtml(mermaidSrc)}</code></pre>
-          </div>`
-        : ''
-    }
-
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>遷移元</th><th>トリガー・条件</th><th>遷移先</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="transitions">該当する状態遷移はありません。</div>
-    </div>
+    ${diagramHtml}
+    ${renderDocTableShell('transitions', tableHtml, '該当する状態遷移はありません。')}
   </section>`;
 }
 
@@ -504,7 +601,7 @@ function renderInvariantsSection(invariants) {
         <td class="col-id"><a class="id-anchor" href="#${escapeHtml(item.id)}">${escapeHtml(item.id)}</a></td>
         <td class="col-cat"><span class="cat-label">${escapeHtml(item.category)}</span></td>
         <td class="col-prose">${renderInlineCodeText(item.condition)}</td>
-        <td><div class="sub-code">${renderInlineCodeText(item.verification)}</div></td>
+        <td class="col-verify"><div class="sub-code">${renderInlineCodeText(item.verification)}</div></td>
         <td class="col-status">${renderStatusBadge(item.status)}</td>
         <td class="col-refs">${renderRefLinks(item.refs)}</td>
         <td class="col-source">${item.note ? `<div class="note-text">${renderInlineCodeText(item.note)}</div>` : ''}${renderSourceLink(item.sourceFile, item.id)}</td>
@@ -512,21 +609,21 @@ function renderInvariantsSection(invariants) {
     )
     .join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>分類</th><th>不変条件</th><th>検証箇所</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-invariants" class="doc-section" data-section-name="invariants">
     <div class="section-head">
       <h2>不変条件 <span class="section-count" data-section-count="invariants">(${invariants.items.length}件)</span></h2>
       ${renderSourceLink(invariants.relativePath, '')}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>分類</th><th>不変条件</th><th>検証箇所</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="invariants">該当する不変条件はありません。</div>
-    </div>
+    ${renderDocTableShell('invariants', tableHtml, '該当する不変条件はありません。')}
   </section>`;
 }
 
@@ -586,21 +683,21 @@ function renderDecisionsSection(decisions) {
   }
   const rows = renderedRows.join('');
 
+  const tableHtml = `
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>日付 / 決定者</th><th>決定事項・理由</th><th>状態 / 遷移</th><th>関連ID</th><th>再検討トリガー・元ファイル</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+
   return `
   <section id="sec-decisions" class="doc-section" data-section-name="decisions">
     <div class="section-head">
       <h2>決定ログ <span class="section-count" data-section-count="decisions">(${decisions.items.length}件)</span></h2>
       ${renderSourceLink(decisions.relativePath, '')}
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>日付 / 決定者</th><th>決定事項・理由</th><th>状態 / 遷移</th><th>関連ID</th><th>再検討トリガー・元ファイル</th></tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="decisions">該当する決定ログはありません。</div>
-    </div>
+    ${renderDocTableShell('decisions', tableHtml, '該当する決定ログはありません。')}
   </section>`;
 }
 
@@ -805,7 +902,8 @@ function renderStyles() {
       --text-body: 0.9375rem;
       --text-sm: 0.8125rem;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-      --sidebar-w: 244px;
+      --sidebar-w: 220px;
+      --controls-bottom: 54px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -827,7 +925,8 @@ function renderStyles() {
     .layout-shell {
       display: flex;
       min-height: 100vh;
-      max-width: 1440px;
+      max-width: 2200px;
+      width: 100%;
       margin: 0 auto;
     }
 
@@ -905,7 +1004,15 @@ function renderStyles() {
     .main-column {
       flex: 1 1 auto;
       min-width: 0;
-      padding: 28px 36px 72px;
+      padding: 24px 28px 72px;
+    }
+    @media (min-width: 1600px) {
+      .main-column {
+        padding: 28px 36px 72px;
+      }
+    }
+    #sec-gherkin #specList {
+      max-width: 1320px;
     }
 
     /* Mobile top bar (hidden on desktop) */
@@ -1355,12 +1462,113 @@ function renderStyles() {
       max-width: 100%;
       margin: 8px 0 4px 0;
     }
-    .doc-table-wrap {
+    .doc-table-shell {
+      position: relative;
+    }
+    .table-scroll-bar {
+      position: sticky;
+      top: var(--controls-bottom, 54px);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      margin-bottom: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    .table-scroll-btn {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .table-scroll-btn:hover:not(:disabled) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .table-scroll-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .table-scroll-track {
+      flex: 1 1 auto;
       overflow-x: auto;
-      max-width: 100%;
+      overflow-y: hidden;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+    .table-scroll-track::-webkit-scrollbar { height: 8px; }
+    .table-scroll-track::-webkit-scrollbar-track { background: transparent; }
+    .table-scroll-track::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+    .table-scroll-track::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+    .table-scroll-spacer { height: 1px; }
+    .table-scroll-hint {
+      flex: 0 0 auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .doc-table-viewport {
+      position: relative;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--surface);
+      overflow: hidden;
+    }
+    .doc-table-viewport::before,
+    .doc-table-viewport::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 28px;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 150ms var(--ease-out);
+    }
+    .doc-table-viewport::before {
+      left: 0;
+      background: linear-gradient(to right, rgba(22, 27, 34, 0.10), transparent);
+    }
+    .doc-table-viewport::after {
+      right: 0;
+      background: linear-gradient(to left, rgba(22, 27, 34, 0.10), transparent);
+    }
+    .doc-table-shell.can-scroll-left .doc-table-viewport::before { opacity: 1; }
+    .doc-table-shell.can-scroll-right .doc-table-viewport::after { opacity: 1; }
+    .doc-table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .doc-table-shell.is-scrollable thead th {
+      cursor: grab;
+      user-select: none;
+    }
+    .doc-table-shell.is-dragging thead th {
+      cursor: grabbing;
     }
     table {
       border-collapse: collapse;
@@ -1372,6 +1580,9 @@ function renderStyles() {
     .doc-table {
       font-size: var(--text-sm);
       line-height: 1.55;
+    }
+    .doc-table tr.spec-row {
+      scroll-margin-top: calc(var(--controls-bottom, 54px) + 42px);
     }
     th, td {
       border-bottom: 1px solid var(--border);
@@ -1405,6 +1616,14 @@ function renderStyles() {
     .doc-table tr.row-undefined {
       background: var(--inferred-bg);
     }
+    #sec-state-transitions tr.spec-row.state-highlight {
+      background: var(--accent-soft) !important;
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    #sec-state-transitions tr.spec-row.state-dimmed {
+      opacity: 0.42;
+    }
     .decision-addendum-row {
       background: #f8fafc !important;
     }
@@ -1425,16 +1644,88 @@ function renderStyles() {
     }
 
     .col-id { white-space: nowrap; }
-    .col-num { font-variant-numeric: tabular-nums; }
-    .col-prose { min-width: 200px; }
-    .col-formula { min-width: 380px; }
-    .col-source { min-width: 170px; }
+    .col-term { min-width: 150px; }
+    .col-num { min-width: 320px; max-width: 520px; font-variant-numeric: tabular-nums; }
+    .col-unit { min-width: 96px; }
+    .col-prose { min-width: 230px; }
+    .col-formula { min-width: 400px; }
+    .col-inputs { min-width: 150px; }
+    .col-output { min-width: 140px; }
+    .col-state { min-width: 110px; }
+    .col-verify { min-width: 175px; }
+    .col-refs { min-width: 128px; }
+    .col-source { min-width: 200px; }
 
     .param-val {
-      font-family: var(--font-mono);
-      font-weight: 600;
+      font-size: var(--text-sm);
       font-variant-numeric: tabular-nums;
       color: var(--text);
+    }
+    .param-val-scalar .inline-code {
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .param-val-single {
+      font-family: var(--font-mono);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .param-val-list,
+    .param-val-structured {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+    }
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .param-item {
+      line-height: 1.5;
+      padding-left: 8px;
+      border-left: 2px solid var(--border-strong);
+      overflow-wrap: anywhere;
+    }
+    .param-group .param-item {
+      padding-left: 0;
+      border-left: none;
+    }
+    .param-key {
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .param-sep {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .param-body {
+      color: var(--text);
+    }
+    .param-val-mixed {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .param-val-lead .inline-code {
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .param-val-note {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+    .param-note-item {
+      line-height: 1.45;
+      overflow-wrap: anywhere;
     }
     .sub-code {
       font-size: var(--text-sm);
@@ -1484,7 +1775,7 @@ function renderStyles() {
 
     .trans-chain { font-size: var(--text-sm); }
 
-    /* Mermaid block */
+    /* Mermaid & structured state diagram block */
     .mermaid-block {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1528,9 +1819,264 @@ function renderStyles() {
       border: 1px solid var(--border);
       text-align: center;
     }
+    .mermaid-diagram.mermaid-diagram-structured {
+      text-align: left;
+      padding: 18px;
+      overflow-x: visible;
+    }
     .mermaid-diagram svg {
       max-width: 100%;
       height: auto;
+    }
+    .sd-root {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .sd-top-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .sd-flow-track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .sd-start-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text);
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 3px var(--surface);
+    }
+    .sd-chain-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .sd-arrow-h {
+      flex: 0 0 auto;
+      color: #64748b;
+    }
+    .sd-edge-pill {
+      display: inline-block;
+      max-width: 240px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+    .sd-node {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+    .sd-node:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    }
+    .sd-node-entry {
+      background: var(--surface);
+      border-color: #64748b;
+    }
+    .sd-node-hub {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #1e3a8a;
+      box-shadow: 0 2px 8px rgba(29, 78, 216, 0.12);
+    }
+    .sd-node-badge {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .sd-node-accent-purple {
+      background: #f5f3ff;
+      border-color: #7c3aed;
+      color: #4c1d95;
+    }
+    .sd-node-accent-amber {
+      background: #fffbeb;
+      border-color: #d97706;
+      color: #78350f;
+    }
+    .sd-node-danger {
+      background: #fef2f2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+    .sd-node.is-selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+      box-shadow: 0 4px 14px rgba(29, 78, 216, 0.22);
+    }
+    .sd-self-loop-card {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px dashed var(--accent);
+      max-width: 300px;
+    }
+    .sd-self-loop-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .sd-self-loop-label {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .sd-branch-connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .sd-trunk-line {
+      width: 2px;
+      height: 18px;
+      background: #94a3b8;
+    }
+    .sd-branches {
+      display: grid;
+      grid-template-columns: repeat(var(--sd-branch-count, 3), minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+    .sd-branch-col {
+      position: relative;
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sd-branch-stem {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 16px;
+      background: #94a3b8;
+    }
+    .sd-branch-col::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: -14px;
+      height: 2px;
+      background: #94a3b8;
+    }
+    .sd-branch-col:first-child::before { left: 50%; }
+    .sd-branch-col:last-child::before { right: 50%; }
+    .sd-branch-col:only-child::before { display: none; }
+    .sd-edge-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+    .sd-edge-card {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left-width: 3px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .sd-edge-out { border-left-color: var(--accent); }
+    .sd-edge-back { border-left-color: #16a34a; }
+    .sd-edge-dir {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .sd-edge-out .sd-edge-dir { color: var(--accent); }
+    .sd-edge-back .sd-edge-dir { color: #15803d; }
+    .sd-edge-text {
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .sd-branch-arrow {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+      line-height: 1;
+    }
+    .sd-branch-col .sd-node {
+      width: 100%;
+    }
+    .sd-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .sd-footer-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sd-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .sd-undef-summary {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--inferred-bg);
+      border: 1px solid var(--inferred-border);
+      color: var(--inferred);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
     .mermaid-source {
       margin: 0;
@@ -1729,11 +2275,58 @@ function renderStyles() {
       .doc-section {
         scroll-margin-top: 112px;
       }
+      .table-scroll-bar {
+        display: none !important;
+      }
       .stats {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       .dash-grid {
         grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .mermaid-diagram.mermaid-diagram-structured {
+        padding: 12px;
+      }
+      .sd-top-flow {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .sd-flow-track {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .sd-start-dot {
+        align-self: center;
+      }
+      .sd-chain-step {
+        flex-direction: column;
+        gap: 4px;
+      }
+      .sd-arrow-h {
+        transform: rotate(90deg);
+      }
+      .sd-edge-pill {
+        max-width: none;
+      }
+      .sd-self-loop-card {
+        max-width: none;
+      }
+      .sd-branch-connector,
+      .sd-branch-stem,
+      .sd-branch-col::before {
+        display: none;
+      }
+      .sd-branches {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .sd-branch-col {
+        padding-top: 12px;
+        border-top: 1px dashed var(--border-strong);
       }
     }
 
@@ -1761,6 +2354,12 @@ function renderStyles() {
         text-align: center;
         padding: 6px 8px;
       }
+      .col-num { min-width: 240px; max-width: none; }
+      .col-formula { min-width: 280px; }
+      .col-prose { min-width: 200px; }
+      .col-source { min-width: 180px; }
+      .col-term { min-width: 130px; }
+      .col-inputs, .col-output, .col-verify { min-width: 140px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1780,6 +2379,10 @@ function renderClientScript() {
     const groups = document.querySelectorAll('.trace-group');
     const specRows = document.querySelectorAll('.spec-row');
     const dashItems = document.querySelectorAll('.dash-item');
+    const tableScrollSyncers = [];
+    function syncAllTableScrollbars() {
+      tableScrollSyncers.forEach((fn) => fn());
+    }
     let activeFilter = 'all';
 
     function matchesStatusFilter(status, filter) {
@@ -1861,6 +2464,8 @@ function renderClientScript() {
         const matchesStatus = matchesStatusFilter(item.dataset.status, activeFilter);
         item.classList.toggle('hidden', !(matchesSearch && matchesStatus));
       }
+
+      requestAnimationFrame(syncAllTableScrollbars);
     }
 
     buttons.forEach((btn) => {
@@ -2119,6 +2724,205 @@ function renderClientScript() {
       });
     })();
 
+    // Keep sticky table scrollbar offset aligned beneath .controls
+    (function initStickyOffsetSync() {
+      const mobileNav = document.querySelector('.mobile-nav-bar');
+      const controlsEl = document.querySelector('.controls');
+      function syncControlsOffset() {
+        if (!controlsEl) return;
+        const navH = mobileNav && getComputedStyle(mobileNav).display !== 'none'
+          ? Math.ceil(mobileNav.getBoundingClientRect().height)
+          : 0;
+        const ctrlH = Math.ceil(controlsEl.getBoundingClientRect().height);
+        document.documentElement.style.setProperty('--controls-bottom', (navH + ctrlH) + 'px');
+      }
+      syncControlsOffset();
+      window.addEventListener('resize', syncControlsOffset);
+      if ('ResizeObserver' in window && controlsEl) {
+        const ro = new ResizeObserver(syncControlsOffset);
+        ro.observe(controlsEl);
+      }
+    })();
+
+    // Sticky table horizontal scrollbar, edge shadows, Shift+wheel, and thead drag
+    (function initTableScrollUX() {
+      const shells = Array.from(document.querySelectorAll('.doc-table-shell'));
+      shells.forEach((shell) => {
+        const wrap = shell.querySelector('.doc-table-wrap');
+        const table = wrap ? wrap.querySelector('table') : null;
+        const thead = table ? table.querySelector('thead') : null;
+        const bar = shell.querySelector('.table-scroll-bar');
+        const track = shell.querySelector('.table-scroll-track');
+        const spacer = shell.querySelector('.table-scroll-spacer');
+        const prevBtn = shell.querySelector('.table-scroll-btn[data-scroll-dir="-1"]');
+        const nextBtn = shell.querySelector('.table-scroll-btn[data-scroll-dir="1"]');
+        if (!wrap) return;
+
+        let lastSyncedTrackLeft = -1;
+        let lastSyncedWrapLeft = -1;
+
+        function updateEdges() {
+          const isOverflowing = wrap.scrollWidth > wrap.clientWidth + 1;
+          shell.classList.toggle('is-scrollable', isOverflowing);
+          if (bar) bar.classList.toggle('hidden', !isOverflowing);
+          if (!isOverflowing) {
+            shell.classList.remove('can-scroll-left', 'can-scroll-right');
+            return;
+          }
+          if (spacer) spacer.style.width = wrap.scrollWidth + 'px';
+          const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+          const left = wrap.scrollLeft;
+          shell.classList.toggle('can-scroll-left', left > 1);
+          shell.classList.toggle('can-scroll-right', left < maxScroll - 1);
+          if (prevBtn) prevBtn.disabled = left <= 1;
+          if (nextBtn) nextBtn.disabled = left >= maxScroll - 1;
+        }
+
+        function sync() {
+          updateEdges();
+          if (track && Math.abs(track.scrollLeft - wrap.scrollLeft) > 1) {
+            track.scrollLeft = wrap.scrollLeft;
+            lastSyncedTrackLeft = track.scrollLeft;
+          }
+        }
+
+        tableScrollSyncers.push(sync);
+        sync();
+
+        wrap.addEventListener('scroll', () => {
+          updateEdges();
+          if (Math.abs(wrap.scrollLeft - lastSyncedWrapLeft) <= 1) {
+            lastSyncedWrapLeft = -1;
+            return;
+          }
+          lastSyncedWrapLeft = -1;
+          if (track && Math.abs(track.scrollLeft - wrap.scrollLeft) > 1) {
+            track.scrollLeft = wrap.scrollLeft;
+            lastSyncedTrackLeft = track.scrollLeft;
+          }
+        });
+
+        if (track) {
+          track.addEventListener('scroll', () => {
+            if (Math.abs(track.scrollLeft - lastSyncedTrackLeft) <= 1) {
+              lastSyncedTrackLeft = -1;
+              return;
+            }
+            lastSyncedTrackLeft = -1;
+            wrap.scrollLeft = track.scrollLeft;
+            lastSyncedWrapLeft = wrap.scrollLeft;
+            updateEdges();
+          });
+        }
+
+        [prevBtn, nextBtn].forEach((btn) => {
+          if (!btn) return;
+          btn.addEventListener('click', () => {
+            const dir = Number(btn.dataset.scrollDir || 1);
+            const step = Math.max(240, Math.round(wrap.clientWidth * 0.55));
+            wrap.scrollBy({ left: dir * step, behavior: 'smooth' });
+          });
+        });
+
+        wrap.addEventListener('wheel', (e) => {
+          if (!e.shiftKey) return;
+          const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+          if (Math.abs(delta) === 0 || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+          wrap.scrollLeft += delta;
+          e.preventDefault();
+        }, { passive: false });
+
+        if (thead) {
+          let dragging = false;
+          let startX = 0;
+          let startScroll = 0;
+
+          thead.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+            dragging = true;
+            startX = e.clientX;
+            startScroll = wrap.scrollLeft;
+            shell.classList.add('is-dragging');
+            e.preventDefault();
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            wrap.scrollLeft = startScroll - (e.clientX - startX);
+          });
+
+          window.addEventListener('mouseup', () => {
+            if (!dragging) return;
+            dragging = false;
+            shell.classList.remove('is-dragging');
+          });
+        }
+
+        if ('ResizeObserver' in window) {
+          const ro = new ResizeObserver(sync);
+          ro.observe(wrap);
+          if (table) ro.observe(table);
+        }
+      });
+
+      window.addEventListener('resize', syncAllTableScrollbars);
+    })();
+
+    // State diagram node click -> highlight matching rows in #sec-state-transitions table
+    (function initStateDiagramInteraction() {
+      const diagramEl = document.getElementById('mermaidDiagram');
+      const secEl = document.getElementById('sec-state-transitions');
+      if (!diagramEl || !secEl) return;
+
+      let selectedState = null;
+
+      function applyStateHighlight() {
+        const nodeBtns = diagramEl.querySelectorAll('.sd-node[data-state-node]');
+        nodeBtns.forEach((btn) => {
+          const match = selectedState !== null && btn.dataset.stateNode === selectedState;
+          btn.classList.toggle('is-selected', match);
+          btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+        });
+
+        const clearBtn = document.getElementById('clearStateFilterBtn');
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', selectedState === null);
+        }
+
+        const rows = secEl.querySelectorAll('tbody tr.spec-row');
+        rows.forEach((row) => {
+          if (selectedState === null) {
+            row.classList.remove('state-highlight', 'state-dimmed');
+            return;
+          }
+          const cells = row.querySelectorAll('td');
+          const fromText = cells[1] ? cells[1].textContent || '' : '';
+          const toText = cells[3] ? cells[3].textContent || '' : '';
+          const fromTokens = fromText.split(/[^A-Za-z0-9_-]+/);
+          const toTokens = toText.split(/[^A-Za-z0-9_-]+/);
+          const matches = fromTokens.includes(selectedState) || toTokens.includes(selectedState);
+          row.classList.toggle('state-highlight', matches);
+          row.classList.toggle('state-dimmed', !matches);
+        });
+      }
+
+      diagramEl.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        const btn = target.closest('.sd-node[data-state-node]');
+        if (btn) {
+          const nodeName = btn.dataset.stateNode || '';
+          selectedState = selectedState === nodeName ? null : nodeName;
+          applyStateHighlight();
+          return;
+        }
+        if (target.closest('#clearStateFilterBtn')) {
+          selectedState = null;
+          applyStateHighlight();
+        }
+      });
+    })();
+
     // Client-side Mermaid rendering with guaranteed raw-source fallback on failure
     (async function initMermaidWithFallback() {
       const diagramEl = document.getElementById('mermaidDiagram');
@@ -2127,8 +2931,9 @@ function renderClientScript() {
       const toggleBtn = document.getElementById('toggleMermaidSourceBtn');
       if (!diagramEl || !sourceEl) return;
 
+      const isStructured = diagramEl.dataset.diagramMode === 'structured';
       const rawSource = (sourceEl.textContent || '').trim();
-      let renderedOk = false;
+      let renderedOk = isStructured;
 
       if (toggleBtn) {
         toggleBtn.addEventListener('click', () => {
@@ -2140,6 +2945,8 @@ function renderClientScript() {
           diagramEl.classList.toggle('hidden', !sourceHidden);
         });
       }
+
+      if (isStructured) return;
 
       try {
         const timeoutPromise = new Promise((_, reject) =>
