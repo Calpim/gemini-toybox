@@ -42,7 +42,8 @@
       --text-body: 0.9375rem;
       --text-sm: 0.8125rem;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-      --sidebar-w: 244px;
+      --sidebar-w: 220px;
+      --controls-bottom: 54px;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -64,7 +65,8 @@
     .layout-shell {
       display: flex;
       min-height: 100vh;
-      max-width: 1440px;
+      max-width: 2200px;
+      width: 100%;
       margin: 0 auto;
     }
 
@@ -142,7 +144,15 @@
     .main-column {
       flex: 1 1 auto;
       min-width: 0;
-      padding: 28px 36px 72px;
+      padding: 24px 28px 72px;
+    }
+    @media (min-width: 1600px) {
+      .main-column {
+        padding: 28px 36px 72px;
+      }
+    }
+    #sec-gherkin #specList {
+      max-width: 1320px;
     }
 
     /* Mobile top bar (hidden on desktop) */
@@ -592,12 +602,113 @@
       max-width: 100%;
       margin: 8px 0 4px 0;
     }
-    .doc-table-wrap {
+    .doc-table-shell {
+      position: relative;
+    }
+    .table-scroll-bar {
+      position: sticky;
+      top: var(--controls-bottom, 54px);
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      margin-bottom: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    .table-scroll-btn {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+    }
+    .table-scroll-btn:hover:not(:disabled) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .table-scroll-btn:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .table-scroll-track {
+      flex: 1 1 auto;
       overflow-x: auto;
-      max-width: 100%;
+      overflow-y: hidden;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+    .table-scroll-track::-webkit-scrollbar { height: 8px; }
+    .table-scroll-track::-webkit-scrollbar-track { background: transparent; }
+    .table-scroll-track::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+    .table-scroll-track::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+    .table-scroll-spacer { height: 1px; }
+    .table-scroll-hint {
+      flex: 0 0 auto;
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .doc-table-viewport {
+      position: relative;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--surface);
+      overflow: hidden;
+    }
+    .doc-table-viewport::before,
+    .doc-table-viewport::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 28px;
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0;
+      transition: opacity 150ms var(--ease-out);
+    }
+    .doc-table-viewport::before {
+      left: 0;
+      background: linear-gradient(to right, rgba(22, 27, 34, 0.10), transparent);
+    }
+    .doc-table-viewport::after {
+      right: 0;
+      background: linear-gradient(to left, rgba(22, 27, 34, 0.10), transparent);
+    }
+    .doc-table-shell.can-scroll-left .doc-table-viewport::before { opacity: 1; }
+    .doc-table-shell.can-scroll-right .doc-table-viewport::after { opacity: 1; }
+    .doc-table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .doc-table-shell.is-scrollable thead th {
+      cursor: grab;
+      user-select: none;
+    }
+    .doc-table-shell.is-dragging thead th {
+      cursor: grabbing;
     }
     table {
       border-collapse: collapse;
@@ -609,6 +720,9 @@
     .doc-table {
       font-size: var(--text-sm);
       line-height: 1.55;
+    }
+    .doc-table tr.spec-row {
+      scroll-margin-top: calc(var(--controls-bottom, 54px) + 42px);
     }
     th, td {
       border-bottom: 1px solid var(--border);
@@ -642,6 +756,14 @@
     .doc-table tr.row-undefined {
       background: var(--inferred-bg);
     }
+    #sec-state-transitions tr.spec-row.state-highlight {
+      background: var(--accent-soft) !important;
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    #sec-state-transitions tr.spec-row.state-dimmed {
+      opacity: 0.42;
+    }
     .decision-addendum-row {
       background: #f8fafc !important;
     }
@@ -662,16 +784,88 @@
     }
 
     .col-id { white-space: nowrap; }
-    .col-num { font-variant-numeric: tabular-nums; }
-    .col-prose { min-width: 200px; }
-    .col-formula { min-width: 380px; }
-    .col-source { min-width: 170px; }
+    .col-term { min-width: 150px; }
+    .col-num { min-width: 320px; max-width: 520px; font-variant-numeric: tabular-nums; }
+    .col-unit { min-width: 96px; }
+    .col-prose { min-width: 230px; }
+    .col-formula { min-width: 400px; }
+    .col-inputs { min-width: 150px; }
+    .col-output { min-width: 140px; }
+    .col-state { min-width: 110px; }
+    .col-verify { min-width: 175px; }
+    .col-refs { min-width: 128px; }
+    .col-source { min-width: 200px; }
 
     .param-val {
-      font-family: var(--font-mono);
-      font-weight: 600;
+      font-size: var(--text-sm);
       font-variant-numeric: tabular-nums;
       color: var(--text);
+    }
+    .param-val-scalar .inline-code {
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .param-val-single {
+      font-family: var(--font-mono);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .param-val-list,
+    .param-val-structured {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+    }
+    .param-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+    }
+    .param-item {
+      line-height: 1.5;
+      padding-left: 8px;
+      border-left: 2px solid var(--border-strong);
+      overflow-wrap: anywhere;
+    }
+    .param-group .param-item {
+      padding-left: 0;
+      border-left: none;
+    }
+    .param-key {
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .param-sep {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .param-body {
+      color: var(--text);
+    }
+    .param-val-mixed {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .param-val-lead .inline-code {
+      white-space: nowrap;
+      font-weight: 700;
+    }
+    .param-val-note {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+    .param-note-item {
+      line-height: 1.45;
+      overflow-wrap: anywhere;
     }
     .sub-code {
       font-size: var(--text-sm);
@@ -721,7 +915,7 @@
 
     .trans-chain { font-size: var(--text-sm); }
 
-    /* Mermaid block */
+    /* Mermaid & structured state diagram block */
     .mermaid-block {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -765,9 +959,264 @@
       border: 1px solid var(--border);
       text-align: center;
     }
+    .mermaid-diagram.mermaid-diagram-structured {
+      text-align: left;
+      padding: 18px;
+      overflow-x: visible;
+    }
     .mermaid-diagram svg {
       max-width: 100%;
       height: auto;
+    }
+    .sd-root {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .sd-top-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+    .sd-flow-track {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .sd-start-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--text);
+      flex: 0 0 auto;
+      box-shadow: 0 0 0 3px var(--surface);
+    }
+    .sd-chain-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .sd-arrow-h {
+      flex: 0 0 auto;
+      color: #64748b;
+    }
+    .sd-edge-pill {
+      display: inline-block;
+      max-width: 240px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-size: 0.78rem;
+      line-height: 1.35;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+    .sd-node {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out), border-color 140ms var(--ease-out);
+    }
+    .sd-node:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    }
+    .sd-node-entry {
+      background: var(--surface);
+      border-color: #64748b;
+    }
+    .sd-node-hub {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #1e3a8a;
+      box-shadow: 0 2px 8px rgba(29, 78, 216, 0.12);
+    }
+    .sd-node-badge {
+      font-family: var(--font-sans);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .sd-node-accent-purple {
+      background: #f5f3ff;
+      border-color: #7c3aed;
+      color: #4c1d95;
+    }
+    .sd-node-accent-amber {
+      background: #fffbeb;
+      border-color: #d97706;
+      color: #78350f;
+    }
+    .sd-node-danger {
+      background: #fef2f2;
+      border-color: #dc2626;
+      color: #7f1d1d;
+    }
+    .sd-node.is-selected {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+      box-shadow: 0 4px 14px rgba(29, 78, 216, 0.22);
+    }
+    .sd-self-loop-card {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px dashed var(--accent);
+      max-width: 300px;
+    }
+    .sd-self-loop-head {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .sd-self-loop-label {
+      font-size: 0.78rem;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .sd-branch-connector {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .sd-trunk-line {
+      width: 2px;
+      height: 18px;
+      background: #94a3b8;
+    }
+    .sd-branches {
+      display: grid;
+      grid-template-columns: repeat(var(--sd-branch-count, 3), minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+    .sd-branch-col {
+      position: relative;
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .sd-branch-stem {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 2px;
+      height: 16px;
+      background: #94a3b8;
+    }
+    .sd-branch-col::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: -14px;
+      height: 2px;
+      background: #94a3b8;
+    }
+    .sd-branch-col:first-child::before { left: 50%; }
+    .sd-branch-col:last-child::before { right: 50%; }
+    .sd-branch-col:only-child::before { display: none; }
+    .sd-edge-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1 1 auto;
+    }
+    .sd-edge-card {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left-width: 3px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+    .sd-edge-out { border-left-color: var(--accent); }
+    .sd-edge-back { border-left-color: #16a34a; }
+    .sd-edge-dir {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .sd-edge-out .sd-edge-dir { color: var(--accent); }
+    .sd-edge-back .sd-edge-dir { color: #15803d; }
+    .sd-edge-text {
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .sd-branch-arrow {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #64748b;
+      line-height: 1;
+    }
+    .sd-branch-col .sd-node {
+      width: 100%;
+    }
+    .sd-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .sd-footer-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sd-hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .sd-undef-summary {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--inferred-bg);
+      border: 1px solid var(--inferred-border);
+      color: var(--inferred);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
     .mermaid-source {
       margin: 0;
@@ -966,11 +1415,58 @@
       .doc-section {
         scroll-margin-top: 112px;
       }
+      .table-scroll-bar {
+        display: none !important;
+      }
       .stats {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
       .dash-grid {
         grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .mermaid-diagram.mermaid-diagram-structured {
+        padding: 12px;
+      }
+      .sd-top-flow {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .sd-flow-track {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .sd-start-dot {
+        align-self: center;
+      }
+      .sd-chain-step {
+        flex-direction: column;
+        gap: 4px;
+      }
+      .sd-arrow-h {
+        transform: rotate(90deg);
+      }
+      .sd-edge-pill {
+        max-width: none;
+      }
+      .sd-self-loop-card {
+        max-width: none;
+      }
+      .sd-branch-connector,
+      .sd-branch-stem,
+      .sd-branch-col::before {
+        display: none;
+      }
+      .sd-branches {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .sd-branch-col {
+        padding-top: 12px;
+        border-top: 1px dashed var(--border-strong);
       }
     }
 
@@ -998,6 +1494,12 @@
         text-align: center;
         padding: 6px 8px;
       }
+      .col-num { min-width: 240px; max-width: none; }
+      .col-formula { min-width: 280px; }
+      .col-prose { min-width: 200px; }
+      .col-source { min-width: 180px; }
+      .col-term { min-width: 130px; }
+      .col-inputs, .col-output, .col-verify { min-width: 140px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -2657,12 +3159,22 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/glossary.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>用語 / 別名</th><th>定義</th><th>状態</th><th>関連ID</th><th>出典・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="glossary">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="glossary">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>用語 / 別名</th><th>定義</th><th>状態</th><th>関連ID</th><th>出典・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="GLS-01" class="spec-row" data-section="glossary" data-status="Confirmed" data-item-id="GLS-01" data-source-file="specs/glossary.md">
         <td class="col-id"><a class="id-anchor" href="#GLS-01">GLS-01</a></td>
         <td class="col-term"><strong>メイン武器（コアショット）</strong><div class="sub-code"><code class="inline-code">mainWeaponId</code> / <code class="inline-code">baseAttack</code></div></td>
@@ -2993,8 +3505,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/glossary.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="glossary">該当する用語はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="glossary">該当する用語はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -3006,17 +3520,27 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/parameters.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>カテゴリ</th><th>パラメータ名</th><th>現行値</th><th>単位・形式</th><th>狙い（体験目標）</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="parameters">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="parameters">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>カテゴリ</th><th>パラメータ名</th><th>現行値</th><th>単位・形式</th><th>狙い（体験目標）</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="PRM-01" class="spec-row" data-section="parameters" data-status="Confirmed" data-item-id="PRM-01" data-source-file="specs/parameters.md">
         <td class="col-id"><a class="id-anchor" href="#PRM-01">PRM-01</a></td>
         <td class="col-cat"><span class="cat-label">プレイヤー</span></td>
         <td class="col-term"><strong>標準移動速度 (<code class="inline-code">baseSpeed</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">210</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">210</code></span></td>
         <td class="col-unit"><code class="inline-code">px/s</code></td>
         <td class="col-prose"><div class="note-text">スキルで速度を補う前提をなくし、最初から快適な回避テンポを保証するため（DEC-02）</div></td>
         <td class="col-status"><span class="badge badge-confirmed-ai">確定 (AI提案)</span></td>
@@ -3030,7 +3554,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-02">PRM-02</a></td>
         <td class="col-cat"><span class="cat-label">プレイヤー</span></td>
         <td class="col-term"><strong>初期HP / 最大HP (<code class="inline-code">hp</code> / <code class="inline-code">maxHp</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">100</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">100</code></span></td>
         <td class="col-unit"><code class="inline-code">HP</code></td>
         <td class="col-prose"><span class="muted-text empty-goal">（空欄・人間確認待ち）</span></td>
         <td class="col-status"><span class="badge badge-confirmed-ai">確定 (AI提案)</span></td>
@@ -3044,7 +3568,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-03">PRM-03</a></td>
         <td class="col-cat"><span class="cat-label">プレイヤー</span></td>
         <td class="col-term"><strong>自然回復レート (<code class="inline-code">autoRegenPerSec</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">0</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">0</code></span></td>
         <td class="col-unit"><code class="inline-code">HP/s</code></td>
         <td class="col-prose"><div class="note-text">時間経過での自然回復に頼らず、回復アイテム回収でHPを維持させるため（BIZ-EXP-03）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3058,7 +3582,10 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-04">PRM-04</a></td>
         <td class="col-cat"><span class="cat-label">プレイヤー</span></td>
         <td class="col-term"><strong>初期必要経験値・成長係数 (<code class="inline-code">expToNext</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">25</code>（Lv15まで <code class="inline-code">×1.32</code> / Lv16以降は線形 <code class="inline-code">+220</code>）</span></td>
+        <td class="col-num"><div class="param-val param-val-mixed">
+      <div class="param-val-lead"><code class="inline-code">25</code></div>
+      <div class="param-val-note"><div class="param-note-item">Lv15まで <code class="inline-code">×1.32</code></div><div class="param-note-item">Lv16以降は線形 <code class="inline-code">+220</code></div></div>
+    </div></td>
         <td class="col-unit"><code class="inline-code">EXP</code></td>
         <td class="col-prose"><div class="note-text">プレイテストの手触りに合わせて序盤〜10Fの成長カーブを調整しつつ、11F以降の指数爆発を抑えて20Fで2系統・30Fで3系統極振りを狙えるようにするため（DEC-33）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3072,7 +3599,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-05">PRM-05</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>装備スロット数 (<code class="inline-code">MAX_EQUIP_SLOTS</code> / 段階拡張コスト)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">初期 2 / スクラップ 1・2・3 回で+1（2→3:1, 3→4:2, 4→5:3 / def_sensor Lv4:-1, Lv5:-2・下限1・強化時即時解放 / 上限 5）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">初期 2</div><div class="param-item">スクラップ 1・2・3 回で+1（2→3:1, 3→4:2, 4→5:3 / def_sensor Lv4:-1, Lv5:-2・下限1・強化時即時解放 / 上限 5）</div></div></td>
         <td class="col-unit"><code class="inline-code">スロット</code></td>
         <td class="col-prose"><div class="note-text">初期は2枠でビルドの取捨選択を生みつつ、序盤は1〜2回で枠を広げやすくし上限5枠へ段階到達させるため（初期2・上限5・3回基準はDEC-07確定済み、段階コスト1/2/3はDEC-11のAI仮数値のためOQ-06評価待ち、<code class="inline-code">def_sensor</code> 割引＆即時解放はDEC-33/DEC-36）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3086,7 +3613,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-06">PRM-06</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>索敵上限距離 (<code class="inline-code">MAX_TARGET_RANGE</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">180</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">180</code></span></td>
         <td class="col-unit"><code class="inline-code">px</code></td>
         <td class="col-prose"><div class="note-text">2つ隣の部屋への壁越し・長通路スナイプを防止し、部屋・通路規模の交戦距離に収めるため（BIZ-CMB-03, GLS-13。なお主兵装のみ <code class="inline-code">arm_base</code> により視線あり前提で例外延長可：DEC-19）</div></td>
         <td class="col-status"><span class="badge badge-confirmed-ai">確定 (AI提案)</span></td>
@@ -3100,7 +3627,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-07">PRM-07</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>ドロップ装備レベル抽選基準</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">所持最低Lv基準（-1〜+2 ランダム）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-single">所持最低Lv基準（-1〜+2 ランダム）</div></td>
         <td class="col-unit"><code class="inline-code">Lv</code></td>
         <td class="col-prose"><div class="note-text">平均基準による装備更新メリットの低下を防ぎ、最低Lv装備の底上げと上振れを狙えるようにするため（DEC-04, BIZ-GRW-07）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3114,7 +3641,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-08">PRM-08</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>敵からの基礎装備ドロップ率</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">1.5%</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">1.5%</code></span></td>
         <td class="col-unit"><code class="inline-code">確率</code></td>
         <td class="col-prose"><div class="note-text">ドロップ過多で宝箱探索の旨味が落ちるのを防ぎつつ、希少ドロップの期待感を残すため（DEC-04, BIZ-GRW-07）</div></td>
         <td class="col-status"><span class="badge badge-confirmed-ai">確定 (AI提案)</span></td>
@@ -3128,7 +3655,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-09">PRM-09</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>スキル強化SPコスト (<code class="inline-code">getSkillUpgradeCost</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">Tier1 Lv1-3: 1 / Lv4-5: 2（計7SP）｜Tier2 Lv1-3: 1 / Lv4: 2 / Lv5: 3（計8SP）｜全Tier3 Lv1: 2 / Lv2: 3（計5SP）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-structured"><div class="param-group"><div class="param-item"><span class="param-key">Tier1 Lv1-3</span><span class="param-sep">: </span><span class="param-body">1</span></div><div class="param-item"><span class="param-key">Lv4-5</span><span class="param-sep">: </span><span class="param-body">2（計7SP）</span></div></div><div class="param-group"><div class="param-item"><span class="param-key">Tier2 Lv1-3</span><span class="param-sep">: </span><span class="param-body">1</span></div><div class="param-item"><span class="param-key">Lv4</span><span class="param-sep">: </span><span class="param-body">2</span></div><div class="param-item"><span class="param-key">Lv5</span><span class="param-sep">: </span><span class="param-body">3（計8SP）</span></div></div><div class="param-group"><div class="param-item"><span class="param-key">全Tier3 Lv1</span><span class="param-sep">: </span><span class="param-body">2</span></div><div class="param-item"><span class="param-key">Lv2</span><span class="param-sep">: </span><span class="param-body">3（計5SP）</span></div></div></div></td>
         <td class="col-unit"><code class="inline-code">SP</code></td>
         <td class="col-prose"><div class="note-text">Tier1(7)+Tier2(8)+Tier3(5)=20SP（1系統計20SP・2系統計40SP）とし、初期1SP＋Lv2〜10(+1SP)＋Lv11〜(+2SP)の獲得カーブでLv15到達時に1系統・Lv25到達時に2系統をぴったり振り切れるようにするため（DEC-03, DEC-18, DEC-20, DEC-25）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3142,7 +3669,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-10">PRM-10</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>上位解放前提レベル / 最大レベル</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">前提 Lv3 / Tier1・Tier2 最大 Lv5 / 全Tier3（arm_overclock・def_aegis・mob_dash）最大 Lv2</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">前提 Lv3</div><div class="param-item">Tier1・Tier2 最大 Lv5</div><div class="param-item">全Tier3（arm_overclock・def_aegis・mob_dash）最大 Lv2</div></div></td>
         <td class="col-unit"><code class="inline-code">Lv</code></td>
         <td class="col-prose"><div class="note-text">下位スキルの育成を通じて段階的に上位スキルを解放しつつ、全ブランチのTier3を最大Lv2に統一してLv15到達時（累計20SP）に1ブランチ・Lv25到達時（累計40SP）に2ブランチを振り切り可能にするため（BIZ-GRW-02, DEC-18, DEC-20, DEC-25。前提Lv3等の具体数値はAI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3156,7 +3683,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-11">PRM-11</a></td>
         <td class="col-cat"><span class="cat-label">マップ生成</span></td>
         <td class="col-term"><strong>部屋サイズ・部屋間隔・通路幅</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">通常 8〜13×7〜11 / 3,6,9F階段部屋 &gt;= 15×13 (生成 15〜17×13〜15) / 間隔&gt;=4 / 通路幅2(80px)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">通常 8〜13×7〜11</div><div class="param-item">3,6,9F階段部屋 &gt;= 15×13 (生成 15〜17×13〜15)</div><div class="param-item">間隔&gt;=4</div><div class="param-item">通路幅2(80px)</div></div></td>
         <td class="col-unit"><code class="inline-code">タイル</code></td>
         <td class="col-prose"><div class="note-text">1マス入口や重なり通路をなくし、出口封鎖下の守護中ボス戦でも回避しやすい広さを確保するため（DEC-05, DEC-10, DEC-34, BIZ-EXP-06）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3170,7 +3697,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-12">PRM-12</a></td>
         <td class="col-cat"><span class="cat-label">視界・カメラ</span></td>
         <td class="col-term"><strong>目標表示幅 / 通路視界半径</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">840px (minZoom 0.72) / 半径210px (5.25タイル; explored記録はr²&lt;=22≒約4.7タイル)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">840px (minZoom 0.72)</div><div class="param-item">半径210px (5.25タイル; explored記録はr²&lt;=22≒約4.7タイル)</div></div></td>
         <td class="col-unit"><code class="inline-code">px</code></td>
         <td class="col-prose"><div class="note-text">スマホでも周囲を見渡せる視野確保と、部屋・通路ごとの暗がりによる探索の緊張感を両立するため（BIZ-EXP-06, APP-MAP-06）</div></td>
         <td class="col-status"><span class="badge badge-confirmed-ai">確定 (AI提案)</span></td>
@@ -3184,7 +3711,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-13">PRM-13</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>装備強化レベル上限 (<code class="inline-code">MAX_EQUIPMENT_LEVEL</code> / <code class="inline-code">MAX_EQUIPMENT_COUNT_EVO_LEVEL</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">試作上限 Lv8（展開進化は Lv6 最大、Lv7〜8 は威力・CD・射程強化）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-single">試作上限 Lv8（展開進化は Lv6 最大、Lv7〜8 は威力・CD・射程強化）</div></td>
         <td class="col-unit"><code class="inline-code">Lv</code></td>
         <td class="col-prose"><div class="note-text">展開数の過剰インフレをLv6で止めつつ、Lv7〜8で伸びしろを残し、早期カンストでスクラップ＆ビルドの枠拡張価値を高める試作のため（DEC-16）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3198,7 +3725,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-14">PRM-14</a></td>
         <td class="col-cat"><span class="cat-label">敵・階段</span></td>
         <td class="col-term"><strong>守護中ボス補正・出現階層 (<code class="inline-code">GUARDIAN</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">3/6/9F (floor%10 ∈ {3,6,9}) / 階段部屋 &gt;= 15×13 (+3体・階段上配置・進入時1.6s登場演出[1.22xズーム]＆出口レーザーゲート封鎖[部屋外の敵のみ進入可]) / tank基礎値（HP×2.4・速度×0.56・攻撃×1.45）に乗算［HP×2.2×(1+0.14×(playerLv-1)) / 速度 108+min(24,floor×2) / 攻撃×1.25］ / ノックバック無効 / CD 1.50s(初期1.15s, HP50%以下Phase2で0.35sヒットストップ＋CD×0.8)｜Phase1: 8方向(2発貫通)・拡散追尾4(非貫通)・壁反射4(1発貫通)・単発突進(予兆0.58s→480px/s×0.62s・壁反射なし・無敵・停止時通常4方向弾・硬直1.15s)｜Phase2(ENRAGED): 上記に加え壁反射4+追尾2コンボ・2連突進(turn_windup 0.58s[6.2rad/s振り向き/残0.14sロック]→追撃1.15x・距離自動調整・毎停止時4方向弾・最終硬直1.15s) + 独立2連偏差迫撃砲(1発目自機狙い＋2発目0.55s偏差・0.24s間隔・CD2.6s[覚醒時0.6s]・半径52px・予兆0.85s・DMG×1.2・壁越し可) / M+1（35%でM+2、M=所持最低装備Lv[未所持時1]・上限Lv8）確定ドロップ・45EXP・40HP</code></span></td>
+        <td class="col-num"><div class="param-val param-val-structured"><div class="param-group"><div class="param-item">3/6/9F (floor%10 ∈ {3,6,9})</div><div class="param-item">階段部屋 &gt;= 15×13 (+3体・階段上配置・進入時1.6s登場演出[1.22xズーム]＆出口レーザーゲート封鎖[部屋外の敵のみ進入可])</div><div class="param-item">tank基礎値（HP×2.4・速度×0.56・攻撃×1.45）に乗算［HP×2.2×(1+0.14×(playerLv-1)) / 速度 108+min(24,floor×2) / 攻撃×1.25］</div><div class="param-item">ノックバック無効</div><div class="param-item">CD 1.50s(初期1.15s, HP50%以下Phase2で0.35sヒットストップ＋CD×0.8)</div></div><div class="param-group"><div class="param-item"><span class="param-key">Phase1</span><span class="param-sep">: </span><span class="param-body">8方向(2発貫通)・拡散追尾4(非貫通)・壁反射4(1発貫通)・単発突進(予兆0.58s→480px/s×0.62s・壁反射なし・無敵・停止時通常4方向弾・硬直1.15s)</span></div></div><div class="param-group"><div class="param-item"><span class="param-key">Phase2(ENRAGED)</span><span class="param-sep">: </span><span class="param-body">上記に加え壁反射4+追尾2コンボ・2連突進(turn_windup 0.58s[6.2rad/s振り向き/残0.14sロック]→追撃1.15x・距離自動調整・毎停止時4方向弾・最終硬直1.15s) + 独立2連偏差迫撃砲(1発目自機狙い＋2発目0.55s偏差・0.24s間隔・CD2.6s[覚醒時0.6s]・半径52px・予兆0.85s・DMG×1.2・壁越し可)</span></div><div class="param-item">M+1（35%でM+2、M=所持最低装備Lv[未所持時1]・上限Lv8）確定ドロップ・45EXP・40HP</div></div></div></td>
         <td class="col-unit"><code class="inline-code">階層・倍率・秒</code></td>
         <td class="col-prose"><div class="note-text">中ボスを階段上へ配置して通路引き撃ちを防ぎつつ、出口封鎖と広い部屋・Phase 2強化で連続突進やコンボ攻撃の駆け引きを作るため（方針はDEC-27/DEC-34/DEC-35・数値係数はAI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3212,7 +3739,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-15">PRM-15</a></td>
         <td class="col-cat"><span class="cat-label">敵・時間</span></td>
         <td class="col-term"><strong>滞在リポップ遅延・部屋限定・砲台予兆</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">初回24s (大ボス覚醒時2.0sへ短縮 / 1〜10F通常 max(7.5, 14-(F-1)×0.85)s[5〜8F:2〜3体, 9〜10F:3〜4体] / 11F+通常 9.5s[2〜3体] / ボス戦中 5.0s・2〜3体・上限10) / 部屋タイル限定（通路リポップ禁止） / 砲台初撃 1.0s（覚醒時下限 0.95s / 射程外復帰時下限 0.75s・残り0.65sから予兆リング表示）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">初回24s (大ボス覚醒時2.0sへ短縮 / 1〜10F通常 max(7.5, 14-(F-1)×0.85)s[5〜8F:2〜3体, 9〜10F:3〜4体] / 11F+通常 9.5s[2〜3体] / ボス戦中 5.0s・2〜3体・上限10)</div><div class="param-item">部屋タイル限定（通路リポップ禁止）</div><div class="param-item">砲台初撃 1.0s（覚醒時下限 0.95s / 射程外復帰時下限 0.75s・残り0.65sから予兆リング表示）</div></div></td>
         <td class="col-unit"><code class="inline-code">秒・条件</code></td>
         <td class="col-prose"><div class="note-text">通路への固定砲台湧き詰まりを構造的に防ぎつつ、長期滞在と大ボス戦の継続的な増援圧力を保つため（秒数はAI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3226,7 +3753,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-16">PRM-16</a></td>
         <td class="col-cat"><span class="cat-label">階層進行</span></td>
         <td class="col-term"><strong>節目大ボス階層・泉安全前室・奥階段部屋 (<code class="inline-code">GRAND BOSS</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">10F毎 (10F, 20F...) / 全体 62×34（安全前室 10×10[回復の泉 1回100%回復] → 2タイル通路 → 大部屋アリーナ 22×22 → 2タイル通路 → 奥階段部屋 10×10） / 撃破後 11F以降へ暫定継続</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">10F毎 (10F, 20F...)</div><div class="param-item">全体 62×34（安全前室 10×10[回復の泉 1回100%回復] → 2タイル通路 → 大部屋アリーナ 22×22 → 2タイル通路 → 奥階段部屋 10×10）</div><div class="param-item">撃破後 11F以降へ暫定継続</div></div></td>
         <td class="col-unit"><code class="inline-code">階層・タイル・%</code></td>
         <td class="col-prose"><div class="note-text">10F毎に回復の泉による予兆と準備時間を与え、撃破後の誤進行を防ぎつつエンドレスへ繋げるため（DEC-10, DEC-34）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3240,7 +3767,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-17">PRM-17</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>メイン武器（コアショット）初期性能 (<code class="inline-code">APP-CMB-06</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">威力 14 / CD 0.58s / 射程 180px (MAX_TARGET_RANGE) / 初期 1発 / 基礎弾速 460px/s</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">威力 14</div><div class="param-item">CD 0.58s</div><div class="param-item">射程 180px (MAX_TARGET_RANGE)</div><div class="param-item">初期 1発</div><div class="param-item">基礎弾速 460px/s</div></div></td>
         <td class="col-unit"><code class="inline-code">DMG・秒・px・発・px/s</code></td>
         <td class="col-prose"><div class="note-text">初期装備ゼロから戦え、見えている索敵範囲内の敵にそのまま攻撃でき、非乗算のレベル基礎床上げ（<code class="inline-code">levelBaseBonus</code>）と兵装（<code class="inline-code">arms</code>）スキル投資で伸びるメイン武器基盤にするため（DEC-03, DEC-12, DEC-33）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3254,7 +3781,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-18">PRM-18</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>メイン武器 <code class="inline-code">arms</code> 専用スケーリング・最小CD（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">総SP連動廃止（0） / 非乗算Lv床上げ levelBaseBonus=min(18, round((playerLv-1)×1.2)) / 最小CD 0.20s / arm_base主兵装射程加算(+20/+40/+60/+85/+110px・最大290px・要視線)・螺旋バースト弾数(1/2/4/6/6/8発・逆位相2発1組を0.065s遅延連射・開始座標スナップショット・振幅12px・角速度18rad/s・合計威力1.2x配分) / arm_parallel追尾レーザー展開(威力補正(+0/+8/+16/+25/+35%)、誘導レーザー base_homing 2/3/4/6/8発[Lv1解放]・滑らか曲線リボントレイル・Phase1タイト周回約44px/0.26s → Phase2外側離脱約84px/0.13s[壁手前ガード] → Phase3最寄り視認敵へ高旋回＆約1.75x急加速ダッシュ[単体ヒット・非貫通・弾自身座標基準索敵220px・要LoS]・敵不在時はplayer.facingAngle基準の前方200pxへ収束直進・総威力基準35%) / arm_overclock最小CD倍率 0.55・CD短縮(-16%/-32%)・弾速+100/+200px/s・螺旋全弾貫通化・中心極太貫通コアレーザー(Lv1: 80%威力・半径5.5px・長さ84px / Lv2: 120%威力・半径7.5px・長さ112px)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">総SP連動廃止（0）</div><div class="param-item">非乗算Lv床上げ levelBaseBonus=min(18, round((playerLv-1)×1.2))</div><div class="param-item">最小CD 0.20s</div><div class="param-item"><span class="param-key">arm_base主兵装射程加算</span><span class="param-body">(+20/+40/+60/+85/+110px・最大290px・要視線)・螺旋バースト弾数(1/2/4/6/6/8発・逆位相2発1組を0.065s遅延連射・開始座標スナップショット・振幅12px・角速度18rad/s・合計威力1.2x配分)</span></div><div class="param-item"><span class="param-key">arm_parallel追尾レーザー展開</span><span class="param-body">(威力補正(+0/+8/+16/+25/+35%)、誘導レーザー base_homing 2/3/4/6/8発[Lv1解放]・滑らか曲線リボントレイル・Phase1タイト周回約44px/0.26s → Phase2外側離脱約84px/0.13s[壁手前ガード] → Phase3最寄り視認敵へ高旋回＆約1.75x急加速ダッシュ[単体ヒット・非貫通・弾自身座標基準索敵220px・要LoS]・敵不在時はplayer.facingAngle基準の前方200pxへ収束直進・総威力基準35%)</span></div><div class="param-item">arm_overclock最小CD倍率 0.55・CD短縮(-16%/-32%)・弾速+100/+200px/s・螺旋全弾貫通化・中心極太貫通コアレーザー(Lv1: 80%威力・半径5.5px・長さ84px / Lv2: 120%威力・半径7.5px・長さ112px)</div></div></td>
         <td class="col-unit"><code class="inline-code">秒・px・発・%・px/s</code></td>
         <td class="col-prose"><div class="note-text">総SPとの二重乗算インフレを排し、レベルに応じた非乗算の基礎床上げとTier1〜3の見た目・火力感を両立させるため（プレイテスト後にConfirmed昇格検討）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3268,7 +3795,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-19">PRM-19</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>5系統装備基礎レンジ・軌道・シールド減速・ブレード反射</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">blade 88 (扇半角1.00rad, 厚み round(min(38, 24+(Lv-1)×1.4))px, 敵弾反射 max(360, 敵弾速×1.6)px/s) / orbit 78 (角速度 clamp(1.6,5.2, 5.0/bits^0.55), 内側敵速度 ×0.86) / drone 155 / coil 78 / disc 150</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">blade 88 (扇半角1.00rad, 厚み round(min(38, 24+(Lv-1)×1.4))px, 敵弾反射 max(360, 敵弾速×1.6)px/s)</div><div class="param-item">orbit 78 (角速度 clamp(1.6,5.2, 5.0/bits^0.55), 内側敵速度 ×0.86)</div><div class="param-item">drone 155</div><div class="param-item">coil 78</div><div class="param-item">disc 150</div></div></td>
         <td class="col-unit"><code class="inline-code">px・rad/s・倍率</code></td>
         <td class="col-prose"><div class="note-text">シールド減速の過強抑制（0.72→0.86）と、ブレードの厚み付き三日月斬撃＋敵弾反射による攻防差別化のため（具体数値はAI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3282,7 +3809,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-20">PRM-20</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>5系統装備基礎威力・基礎CD（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">blade(25, 0.88s) / orbit(10, 0s) / drone(15, 0.48s) / coil(18, 1.45s) / disc(18, 1.12s)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">blade</span><span class="param-body">(25, 0.88s)</span></div><div class="param-item"><span class="param-key">orbit</span><span class="param-body">(10, 0s)</span></div><div class="param-item"><span class="param-key">drone</span><span class="param-body">(15, 0.48s)</span></div><div class="param-item"><span class="param-key">coil</span><span class="param-body">(18, 1.45s)</span></div><div class="param-item"><span class="param-key">disc</span><span class="param-body">(18, 1.12s)</span></div></div></td>
         <td class="col-unit"><code class="inline-code">DMG・秒</code></td>
         <td class="col-prose"><div class="note-text">弾幕防御と鈍足を併せ持つシールドの接触火力（15→10）を抑え、5系統の攻防役割を整えるため（AI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3296,7 +3823,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-21">PRM-21</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>装備Lv進化定数（Lv1-6展開 / Lv7-8能力特化）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">blade(扇半角1.00+(min(6,Lv)-1)×0.06・厚み round(min(38,24+(Lv-1)×1.4))px（Lv1=24〜Lv8=34px）・全周化なし, +10px/Lv1-6 &amp; +14px/Lv7-8) / orbit(bits=min(6,Lv), 半径+2/Lv1-6 &amp; +4/Lv7-8) / drone(1+floor(min(6,Lv)/2)機, Lv7-8射程+8/Lv) / coil(連鎖2+min(6,Lv), 射程+12/Lv1-6 &amp; +16/Lv7-8) / disc(1枚追尾・跳弾1+min(6,Lv)・壁反射3・直線移動距離上限min(480,射程×2.6)px・追尾角速度7.5+(min(6,Lv)-1)×1.2+max(0,Lv-6)×0.6 rad/s・対象不在時はヒット位置起点の固定中心で半径PRM-36を一定線速度で1周2π回転後再ヒット[壁接触時はループ解除], Lv7-8射程+8/Lv)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">blade</span><span class="param-body">(扇半角1.00+(min(6,Lv)-1)×0.06・厚み round(min(38,24+(Lv-1)×1.4))px（Lv1=24〜Lv8=34px）・全周化なし, +10px/Lv1-6 &amp; +14px/Lv7-8)</span></div><div class="param-item"><span class="param-key">orbit</span><span class="param-body">(bits=min(6,Lv), 半径+2/Lv1-6 &amp; +4/Lv7-8)</span></div><div class="param-item"><span class="param-key">drone</span><span class="param-body">(1+floor(min(6,Lv)/2)機, Lv7-8射程+8/Lv)</span></div><div class="param-item"><span class="param-key">coil</span><span class="param-body">(連鎖2+min(6,Lv), 射程+12/Lv1-6 &amp; +16/Lv7-8)</span></div><div class="param-item"><span class="param-key">disc</span><span class="param-body">(1枚追尾・跳弾1+min(6,Lv)・壁反射3・直線移動距離上限min(480,射程×2.6)px・追尾角速度7.5+(min(6,Lv)-1)×1.2+max(0,Lv-6)×0.6 rad/s・対象不在時はヒット位置起点の固定中心で半径PRM-36を一定線速度で1周2π回転後再ヒット[壁接触時はループ解除], Lv7-8射程+8/Lv)</span></div></div></td>
         <td class="col-unit"><code class="inline-code">px・rad・機・枚・回</code></td>
         <td class="col-prose"><div class="note-text">Lv6で数・跳弾・扇角進化を最大化し、チャクラムは単発追尾＋移動距離上限で別室侵入を防ぎつつ単体時はヒット位置起点ループの1周再ヒットで差別化する設計（方針はDEC-25、調整数値はAI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3310,7 +3837,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-22">PRM-22</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>装備共通Lv倍率・軌道定数（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">威力+25%/Lv / CD-5%/Lv (下限0.55) / orbit角速度 clamp(1.6, 5.2, 5.0/bits^0.55) / drone上限4機・弾速 430+(Lv-1)×18 px/s（Lv1=430） / coil連鎖減衰×0.8 / disc初速 360+(Lv-1)×20 px/s（Lv1=360）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">威力+25%/Lv</div><div class="param-item">CD-5%/Lv (下限0.55)</div><div class="param-item">orbit角速度 clamp(1.6, 5.2, 5.0/bits^0.55)</div><div class="param-item">drone上限4機・弾速 430+(Lv-1)×18 px/s（Lv1=430）</div><div class="param-item">coil連鎖減衰×0.8</div><div class="param-item">disc初速 360+(Lv-1)×20 px/s（Lv1=360）</div></div></td>
         <td class="col-unit"><code class="inline-code">倍率・rad/s・機・px/s</code></td>
         <td class="col-prose"><div class="note-text">Lv8までの火力・CDスケーリングとビット数連動角速度・ドローン弾速成長・単発追尾チャクラム初速を安定させるため（AI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3324,7 +3851,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-23">PRM-23</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>各スキルノード効果量（AI仮数値・<code class="inline-code">APP-GRW-02</code>）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">arm_base(基準威力+25/50/80/120/170%, 射程+20/40/60/85/110px, 螺旋バースト2/4/6/6/8発・0.065s遅延・開始座標スナップショット・合計威力1.2x配分) / arm_parallel(追尾レーザー base_homing 2/3/4/6/8発[Lv1解放・曲線リボントレイル・周回約44px/0.26s→離脱約84px/0.13s→約1.75x急加速＆高旋回・単体非貫通・総威力基準35%・敵不在時はplayer.facingAngle基準の前方200pxへ収束直進], 基準威力+0/8/16/25/35%) / arm_overclock(-16/32%, 弾速+100/200px/s, 螺旋全弾貫通化, 中心極太貫通コアレーザー[Lv1: 80%威力 / Lv2: 120%威力・極太発光強化]) / def_sensor(+8/16/24/38/55%, 枠拡張コスト-1[Lv4]/-2[Lv5]・下限1・割引時即時枠解放) / def_pulse(6/8/10/14/18, 範囲100/108/116/132/150px, CD4.2/3.9/3.6/3.2/2.8s, 38pxノックバック＋全Lv固定0.6s EMPスタン[shooterはスタン有効、ボス・通常敵windup/dashingは両方無効]) / def_aegis(Lv1-2: 反撃22/42, CD7.0/4.5s) / mob_magnet(吸引+22/44/66/105/160%, 回復+10/20/30/50/75%) / mob_loot(宝+10/20/30/45/65%, ドロップ率加算+0.8/1.6/2.5/4.0/6.0%, 品質+1..5, EXP+8/16/24/42/68%) / mob_dash(Lv1-2: 1/2チャージ, 無敵合計1.30/1.60s[基礎1.0s置換・加算なし], 2.5s加速+24/38%, 回復CD4.5/3.5s)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">arm_base</span><span class="param-body">(基準威力+25/50/80/120/170%, 射程+20/40/60/85/110px, 螺旋バースト2/4/6/6/8発・0.065s遅延・開始座標スナップショット・合計威力1.2x配分)</span></div><div class="param-item"><span class="param-key">arm_parallel</span><span class="param-body">(追尾レーザー base_homing 2/3/4/6/8発[Lv1解放・曲線リボントレイル・周回約44px/0.26s→離脱約84px/0.13s→約1.75x急加速＆高旋回・単体非貫通・総威力基準35%・敵不在時はplayer.facingAngle基準の前方200pxへ収束直進], 基準威力+0/8/16/25/35%)</span></div><div class="param-item"><span class="param-key">arm_overclock</span><span class="param-body">(-16/32%, 弾速+100/200px/s, 螺旋全弾貫通化, 中心極太貫通コアレーザー[Lv1: 80%威力 / Lv2: 120%威力・極太発光強化])</span></div><div class="param-item"><span class="param-key">def_sensor</span><span class="param-body">(+8/16/24/38/55%, 枠拡張コスト-1[Lv4]/-2[Lv5]・下限1・割引時即時枠解放)</span></div><div class="param-item"><span class="param-key">def_pulse</span><span class="param-body">(6/8/10/14/18, 範囲100/108/116/132/150px, CD4.2/3.9/3.6/3.2/2.8s, 38pxノックバック＋全Lv固定0.6s EMPスタン[shooterはスタン有効、ボス・通常敵windup/dashingは両方無効])</span></div><div class="param-item"><span class="param-key">def_aegis</span><span class="param-body">(Lv1-2: 反撃22/42, CD7.0/4.5s)</span></div><div class="param-item"><span class="param-key">mob_magnet</span><span class="param-body">(吸引+22/44/66/105/160%, 回復+10/20/30/50/75%)</span></div><div class="param-item"><span class="param-key">mob_loot</span><span class="param-body">(宝+10/20/30/45/65%, ドロップ率加算+0.8/1.6/2.5/4.0/6.0%, 品質+1..5, EXP+8/16/24/42/68%)</span></div><div class="param-item"><span class="param-key">mob_dash</span><span class="param-body">(Lv1-2: 1/2チャージ, 無敵合計1.30/1.60s[基礎1.0s置換・加算なし], 2.5s加速+24/38%, 回復CD4.5/3.5s)</span></div></div></td>
         <td class="col-unit"><code class="inline-code">%・px・秒・DMG・回</code></td>
         <td class="col-prose"><div class="note-text">兵装を10F（Lv15〜20前後）でサブ装備全体バフなしでも戦える主兵装特化へ強化し、全Tier3を最大Lv2へ統一してLv15（20SP）での1系統完成テンポとビルド特色を両立するため（数値はAI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3338,7 +3865,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-24">PRM-24</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>トレジャー解析（<code class="inline-code">mob_loot</code>）ドロップ率・品質補正テーブル</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">ドロップ率加算 +0.8/1.6/2.5/4.0/6.0% / 品質Tier +1/+2/+3/+4/+5（Tier毎にM-1確率 -4%・M+1確率 +3.6%・M+2確率 +2.4%）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">ドロップ率加算 +0.8/1.6/2.5/4.0/6.0%</div><div class="param-item">品質Tier +1/+2/+3/+4/+5（Tier毎にM-1確率 -4%・M+1確率 +3.6%・M+2確率 +2.4%）</div></div></td>
         <td class="col-unit"><code class="inline-code">%・Tier</code></td>
         <td class="col-prose"><div class="note-text">Tier 2へ繰り上げた <code class="inline-code">mob_loot</code> でサブ装備収集の率と質を押し上げ、Tier 3 <code class="inline-code">mob_dash</code> のチャージ制ノーダメ回避＋無敵延長＋一時加速で締められるようにするため（AI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3352,7 +3879,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-25">PRM-25</a></td>
         <td class="col-cat"><span class="cat-label">戦闘</span></td>
         <td class="col-term"><strong>ドロップ装備レベル抽選確率 (<code class="inline-code">APP-GRW-07</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">基礎(Tier0): 20%: max(1, M-1) / 50%: M / 22%: M+1 / 8%: M+2（mob_loot Lv5時: 0% / 40% / 40% / 20%／装備未所持時は抽選せずLv1固定）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">基礎(Tier0)</span><span class="param-sep">: </span><span class="param-body">20%: max(1, M-1)</span></div><div class="param-item"><span class="param-key">50%</span><span class="param-sep">: </span><span class="param-body">M</span></div><div class="param-item"><span class="param-key">22%</span><span class="param-sep">: </span><span class="param-body">M+1</span></div><div class="param-item"><span class="param-key">8%</span><span class="param-sep">: </span><span class="param-body">M+2（mob_loot Lv5時: 0% / 40% / 40% / 20%／装備未所持時は抽選せずLv1固定）</span></div></div></td>
         <td class="col-unit"><code class="inline-code">確率</code></td>
         <td class="col-prose"><div class="note-text">所持最低Lvを基準としつつ、<code class="inline-code">mob_loot</code>（ドロップ品質上昇）への投資で低Lv引きを減らし高Lv上振れを狙えるようにするため（BIZ-GRW-07, DEC-04, DEC-12。基礎Tier0はDEC-08承認済み、mob_loot Lv5補正はPRM-24依存のAI仮数値のためOQ-06評価待ち・未所持時はLv1固定）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3366,7 +3893,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-26">PRM-26</a></td>
         <td class="col-cat"><span class="cat-label">敵</span></td>
         <td class="col-term"><strong>階層別敵基礎ステータス・通常敵Lv連動砲撃・種別係数（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">HP: 26+(F-1)×14+floor((F-1)²×3.5) / 速度: 78+min(48,(F-1)×6) / 攻撃: 10+(F-1)×2 / normal射撃(Lv1-2:1発CD3.2s・Lv3-5:1発2.6s・Lv6-8:2発2.4s・Lv9+:3発2.1s, 射程190px, 弾速 115/128/138/148px/s, 威力×0.55/0.58/0.60/0.62) / normal突進(4F+: 48〜160pxで起動, windup 0.42s＋dashing 340px/s×0.28s完全無敵・リパルサーノックバック/スタン無効, recovering 0.55s, CD 4.2s) / runner攻撃×0.80 / shooter(HP×1.15, 速度0, 攻撃×0.90, 索敵320px, 覚醒後は同部屋内420pxまたは380px以内なら遮蔽時も射撃継続, ノックバック無効, 回転放射4/6/8方向(1-5F: 4方向 / 6-10F: 6方向 / 11F+: 8方向, 毎回ランダムな1〜2方向がブレード・シールド貫通弾) CD max(0.36, 0.48-(F-1)×0.015) 弾速152+min(55,(F-1)×7)) / scout(HP×0.95, 速度×1.05, 攻撃×0.85)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">HP</span><span class="param-sep">: </span><span class="param-body">26+(F-1)×14+floor((F-1)²×3.5)</span></div><div class="param-item"><span class="param-key">速度</span><span class="param-sep">: </span><span class="param-body">78+min(48,(F-1)×6)</span></div><div class="param-item"><span class="param-key">攻撃</span><span class="param-sep">: </span><span class="param-body">10+(F-1)×2</span></div><div class="param-item"><span class="param-key">normal射撃</span><span class="param-body">(Lv1-2:1発CD3.2s・Lv3-5:1発2.6s・Lv6-8:2発2.4s・Lv9+:3発2.1s, 射程190px, 弾速 115/128/138/148px/s, 威力×0.55/0.58/0.60/0.62)</span></div><div class="param-item"><span class="param-key">normal突進</span><span class="param-body">(4F+: 48〜160pxで起動, windup 0.42s＋dashing 340px/s×0.28s完全無敵・リパルサーノックバック/スタン無効, recovering 0.55s, CD 4.2s)</span></div><div class="param-item">runner攻撃×0.80</div><div class="param-item"><span class="param-key">shooter</span><span class="param-body">(HP×1.15, 速度0, 攻撃×0.90, 索敵320px, 覚醒後は同部屋内420pxまたは380px以内なら遮蔽時も射撃継続, ノックバック無効, 回転放射4/6/8方向(1-5F: 4方向 / 6-10F: 6方向 / 11F+: 8方向, 毎回ランダムな1〜2方向がブレード・シールド貫通弾) CD max(0.36, 0.48-(F-1)×0.015) 弾速152+min(55,(F-1)×7))</span></div><div class="param-item"><span class="param-key">scout</span><span class="param-body">(HP×0.95, 速度×1.05, 攻撃×0.85)</span></div></div></td>
         <td class="col-unit"><code class="inline-code">HP・px/s・DMG・px・秒</code></td>
         <td class="col-prose"><div class="note-text">後半階層の火力インフレに対抗する二次カーブHPと4F+通常敵の無敵突進を持たせ、シューターは広めの索敵範囲と毎回ランダム方向の防御貫通弾で脅威を維持するため（方向数方針はDEC-15・他係数はAI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3380,7 +3907,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-27">PRM-27</a></td>
         <td class="col-cat"><span class="cat-label">敵</span></td>
         <td class="col-term"><strong><code class="inline-code">tank</code>（放物線迫撃砲）/ <code class="inline-code">runner</code> 主要種別倍率 (<code class="inline-code">APP-MAP-07</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">tank(HP×2.4, 速度×0.56, 攻撃×1.45, 索敵280px+, 距離維持125〜175px・近接時後退, 放物線迫撃砲:同部屋380px以内(遮蔽可)または視線あり280px以内・連射(1-4F:1発CD2.4s / 5-8F:2連CD2.8s / 9F+:3連CD3.2s・1発目自機狙い＋2発目0.55s偏差＋3発目0.85s強偏差・上限115px・壁沿いクランプ)・着弾半径52px・予兆0.85s・DMG×1.45・防壁貫通) / runner(HP×0.55, 速度×1.55, 上限195, 野良群れ:1-2F=1-2体/3-5F=2-3体/6F+=3-4体, 追加個体EXP4・ドロップ率×0.4)</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">tank</span><span class="param-body">(HP×2.4, 速度×0.56, 攻撃×1.45, 索敵280px+, 距離維持125〜175px・近接時後退, 放物線迫撃砲:同部屋380px以内(遮蔽可)または視線あり280px以内・連射(1-4F:1発CD2.4s / 5-8F:2連CD2.8s / 9F+:3連CD3.2s・1発目自機狙い＋2発目0.55s偏差＋3発目0.85s強偏差・上限115px・壁沿いクランプ)・着弾半径52px・予兆0.85s・DMG×1.45・防壁貫通)</span></div><div class="param-item"><span class="param-key">runner</span><span class="param-body">(HP×0.55, 速度×1.55, 上限195, 野良群れ:1-2F=1-2体/3-5F=2-3体/6F+=3-4体, 追加個体EXP4・ドロップ率×0.4)</span></div></div></td>
         <td class="col-unit"><code class="inline-code">倍率・px・秒</code></td>
         <td class="col-prose"><div class="note-text">重戦車タンクが距離維持・後退しながら自機狙い＋偏差の連射迫撃砲を撃つ駆け引きと、後半でランナーが群れで押し寄せる脅威（経験値過多抑制付き）を作るため（AI仮提案）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3394,7 +3921,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-28">PRM-28</a></td>
         <td class="col-cat"><span class="cat-label">マップ生成</span></td>
         <td class="col-term"><strong>フロア規模・同時生存上限・特殊階レイアウト（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">通常/守護幅 min(76, 48+3F) / 高 min(58, 38+2F) / 部屋 min(11, 6+F) / ボス階 62×34 (前室10×10 + アリーナ22×22 + 奥階段部屋10×10, 大ボスradius=35, 登場演出1.6s・出口封鎖) / 最大敵 1-10F: min(72, 26+4F)・11F+: 52 / リポップ短縮 0.85s/F (最短7.5s, 11F+は9.5s) / 11F+敵EXP倍率 1+(F-10)×0.35</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">通常/守護幅 min(76, 48+3F)</div><div class="param-item">高 min(58, 38+2F)</div><div class="param-item">部屋 min(11, 6+F)</div><div class="param-item">ボス階 62×34 (前室10×10 + アリーナ22×22 + 奥階段部屋10×10, 大ボスradius=35, 登場演出1.6s・出口封鎖)</div><div class="param-item"><span class="param-key">最大敵 1-10F</span><span class="param-sep">: </span><span class="param-body">min(72, 26+4F)・11F+: 52</span></div><div class="param-item">リポップ短縮 0.85s/F (最短7.5s, 11F+は9.5s)</div><div class="param-item">11F+敵EXP倍率 1+(F-10)×0.35</div></div></td>
         <td class="col-unit"><code class="inline-code">タイル・室・体・秒</code></td>
         <td class="col-prose"><div class="note-text">階層に応じたダンジョン規模拡大、11F+の過剰密集抑制＋EXPスケーリング、3/6/9F守護・10Fボスアリーナの適切な戦闘空間と誤進行防止用の奥階段部屋を確保するため（AI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3408,7 +3935,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-29">PRM-29</a></td>
         <td class="col-cat"><span class="cat-label">視界・カメラ</span></td>
         <td class="col-term"><strong>カメラズーム上限・基準高さ（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">maxZoom 2.4 (APP-MAP-06記載) / 基準高 480</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">maxZoom 2.4 (APP-MAP-06記載)</div><div class="param-item">基準高 480</div></div></td>
         <td class="col-unit"><code class="inline-code">倍・px</code></td>
         <td class="col-prose"><div class="note-text">PC・スマホ双方のアスペクト比で適切なズーム倍率に収めるため（AI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3422,7 +3949,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-30">PRM-30</a></td>
         <td class="col-cat"><span class="cat-label">階層・ボス</span></td>
         <td class="col-term"><strong>節目大ボス（<code class="inline-code">GRAND BOSS</code>）補正・3段階フェーズ・連続突進・報酬（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">radius 35px / 進入時1.6s登場演出(1.22xズーム)＆出口レーザーゲート封鎖(部屋外の敵のみ進入可) / tank基礎値に乗算［HP×2.5×(1+0.16×(playerLv-1)) / 速度×1.15(下限58) / 攻撃×1.35］ / 初期索敵360px・戦闘射程780px / ノックバック無効 / CD 1.35s(初期1.3s)｜Phase1: 12方向環状(3発貫通)・拡散追尾6(非貫通)・壁2回反射極太段階膨張レーザー(幅22px・段階膨張0.18s・予兆0.72s+照射0.40s)・単発突進(予兆0.55s→540px/s×0.72s・壁反射なし・無敵・着地通常8方向弾・硬直1.50s)＋独立3連時間差迫撃砲(0.24s間隔・CD2.6s[覚醒時0.6s]・半径68px・DMG×1.2・壁越し可)｜Phase2(HP≤50%): 0.35sヒットストップ＋12方向環状弾・レーザー2本(±18°・消滅時左右法線方向へ残光スプレッド弾)・迫撃砲4発・2連突進(turn_windup 0.58s[6.2rad/s振り向き/残0.14sロック]→追撃1.15x・距離自動調整・毎停止時8方向弾・最終硬直1.50s)｜Phase3(HP≤25% OVERDRIVE): 0.40sヒットストップ＋二重衝撃波・レーザー3本(0°/±22°・残光弾)＋迫撃砲2発クロス・3連突進＋壁反射1回・CD×0.85 / M+2（35%でM+3、M=所持最低装備Lv[未所持時1]・上限Lv8）装備確定・120EXP・60HP</code></span></td>
+        <td class="col-num"><div class="param-val param-val-structured"><div class="param-group"><div class="param-item">radius 35px</div><div class="param-item">進入時1.6s登場演出(1.22xズーム)＆出口レーザーゲート封鎖(部屋外の敵のみ進入可)</div><div class="param-item">tank基礎値に乗算［HP×2.5×(1+0.16×(playerLv-1)) / 速度×1.15(下限58) / 攻撃×1.35］</div><div class="param-item">初期索敵360px・戦闘射程780px</div><div class="param-item">ノックバック無効</div><div class="param-item">CD 1.35s(初期1.3s)</div></div><div class="param-group"><div class="param-item"><span class="param-key">Phase1</span><span class="param-sep">: </span><span class="param-body">12方向環状(3発貫通)・拡散追尾6(非貫通)・壁2回反射極太段階膨張レーザー(幅22px・段階膨張0.18s・予兆0.72s+照射0.40s)・単発突進(予兆0.55s→540px/s×0.72s・壁反射なし・無敵・着地通常8方向弾・硬直1.50s)＋独立3連時間差迫撃砲(0.24s間隔・CD2.6s[覚醒時0.6s]・半径68px・DMG×1.2・壁越し可)</span></div></div><div class="param-group"><div class="param-item"><span class="param-key">Phase2(HP≤50%)</span><span class="param-sep">: </span><span class="param-body">0.35sヒットストップ＋12方向環状弾・レーザー2本(±18°・消滅時左右法線方向へ残光スプレッド弾)・迫撃砲4発・2連突進(turn_windup 0.58s[6.2rad/s振り向き/残0.14sロック]→追撃1.15x・距離自動調整・毎停止時8方向弾・最終硬直1.50s)</span></div></div><div class="param-group"><div class="param-item"><span class="param-key">Phase3(HP≤25% OVERDRIVE)</span><span class="param-sep">: </span><span class="param-body">0.40sヒットストップ＋二重衝撃波・レーザー3本(0°/±22°・残光弾)＋迫撃砲2発クロス・3連突進＋壁反射1回・CD×0.85</span></div><div class="param-item">M+2（35%でM+3、M=所持最低装備Lv[未所持時1]・上限Lv8）装備確定・120EXP・60HP</div></div></div></td>
         <td class="col-unit"><code class="inline-code">倍率・px・秒・Lv</code></td>
         <td class="col-prose"><div class="note-text">登場演出と封鎖ゲートで決戦感を高めつつ、HP段階連動の上位コンボ（残光弾・レーザー＋迫撃砲）と連続突進の駆け引きを作るため（方針はDEC-27/DEC-34/DEC-35・数値はAI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3436,7 +3963,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-31">PRM-31</a></td>
         <td class="col-cat"><span class="cat-label">敵</span></td>
         <td class="col-term"><strong>スカウト追撃ランナー（<code class="inline-code">isAmbush</code>）速度・出現猶予・スカウト維持距離（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">速度 max(228, min(265, 224+(F-1)×4)) px/s / spawnDelay 0.45s / 出現距離 130〜320px / 1スカウトあたり生存上限 3体 / 再召喚CD 5.0s / 召喚停止距離 420px超 / スカウト距離維持 155〜185px（横移動）・覚醒時速度 min(165, round(scout基礎速度×1.45)) [scout基礎速度=round(baseSpeed×1.05)]</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item">速度 max(228, min(265, 224+(F-1)×4)) px/s</div><div class="param-item">spawnDelay 0.45s</div><div class="param-item">出現距離 130〜320px</div><div class="param-item">1スカウトあたり生存上限 3体</div><div class="param-item">再召喚CD 5.0s</div><div class="param-item">召喚停止距離 420px超</div><div class="param-item">スカウト距離維持 155〜185px（横移動）・覚醒時速度 min(165, round(scout基礎速度×1.45)) [scout基礎速度=round(baseSpeed×1.05)]</div></div></td>
         <td class="col-unit"><code class="inline-code">px/s・秒・px・体</code></td>
         <td class="col-prose"><div class="note-text">プレイヤー標準速度(210px/s)を上回りつつ、1F出現禁止・他敵覚醒廃止・主兵装射程延長（arm_base Lv1以降）や広域索敵と噛み合う交戦距離（155〜185px）維持＆横移動＆高回転再召喚で斥候らしい厄介さを維持するため（AI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3450,7 +3977,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-32">PRM-32</a></td>
         <td class="col-cat"><span class="cat-label">装備・報酬</span></td>
         <td class="col-term"><strong>Lv8到達・全枠カンスト時自動拡張＆オーバーフローボーナス（AI仮数値）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">枠5未満のLv8同種拾得: 自動枠拡張(+1進行) / 枠5到達後の同種Lv8拾得: +20HP / +25EXP / 全5枠Lv8到達時未所持拾得: +30HP / +40EXP（現行全5種＋重複禁止[INV-11]構成では到達不能・将来6種目以降の装備追加時用フォールバック仕様）</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">枠5未満のLv8同種拾得</span><span class="param-sep">: </span><span class="param-body">自動枠拡張(+1進行)</span></div><div class="param-item"><span class="param-key">枠5到達後の同種Lv8拾得</span><span class="param-sep">: </span><span class="param-body">+20HP</span></div><div class="param-item">+25EXP</div><div class="param-item"><span class="param-key">全5枠Lv8到達時未所持拾得</span><span class="param-sep">: </span><span class="param-body">+30HP</span></div><div class="param-item">+40EXP（現行全5種＋重複禁止[INV-11]構成では到達不能・将来6種目以降の装備追加時用フォールバック仕様）</div></div></td>
         <td class="col-unit"><code class="inline-code">進行・HP・EXP</code></td>
         <td class="col-prose"><div class="note-text">装備上限Lv8到達後の余剰装備をまず枠拡張へ自動活用し、最大5枠到達後にHP/EXPへ還元するため（AI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3464,7 +3991,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-33">PRM-33</a></td>
         <td class="col-cat"><span class="cat-label">プレイヤー</span></td>
         <td class="col-term"><strong>被弾・パリィ時の基本無敵時間（AI仮数値・<code class="inline-code">BASE_HIT_INVULN_DURATION</code>）</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">1.0</code></span></td>
+        <td class="col-num"><span class="param-val param-val-scalar"><code class="inline-code">1.0</code></span></td>
         <td class="col-unit"><code class="inline-code">秒</code></td>
         <td class="col-prose"><div class="note-text">被弾後およびパリィ発動後に自機を点滅＋無敵状態にして連続ヒットによる即死を防ぐため（方針はDEC-18/DEC-26で確定・秒数はプレイテスト評価待ちのAI仮数値。<code class="inline-code">mob_dash</code> 回避発動時は合計1.30s/1.60sへ置換され加算されない。チャージ枯渇時の被弾・パリィ時は基礎1.0sを適用）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3478,7 +4005,10 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-34">PRM-34</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>初期スキルポイント (<code class="inline-code">initialSkillPoints</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">1</code>（Lv10到達時累計 <code class="inline-code">10</code> SP / Lv15到達時累計 <code class="inline-code">20</code> SP / Lv25到達時累計 <code class="inline-code">40</code> SP）</span></td>
+        <td class="col-num"><div class="param-val param-val-mixed">
+      <div class="param-val-lead"><code class="inline-code">1</code></div>
+      <div class="param-val-note"><div class="param-note-item">Lv10到達時累計 <code class="inline-code">10</code> SP</div><div class="param-note-item">Lv15到達時累計 <code class="inline-code">20</code> SP</div><div class="param-note-item">Lv25到達時累計 <code class="inline-code">40</code> SP</div></div>
+    </div></td>
         <td class="col-unit"><code class="inline-code">SP</code></td>
         <td class="col-prose"><div class="note-text">ゲーム開始時（Lv1）から1SPを持たせつつ、2段階の獲得カーブ（<code class="inline-code">PRM-35</code>）と合わせてLv15で1系統（20SP）・Lv25で2系統（40SP）へ過不足なく到達させるため（DEC-25）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3492,7 +4022,7 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-35">PRM-35</a></td>
         <td class="col-cat"><span class="cat-label">スキル</span></td>
         <td class="col-term"><strong>レベルアップ獲得SPカーブ (<code class="inline-code">getLevelUpSkillPoints</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">Lv2〜Lv10: +1 / Lv11〜: +2</code></span></td>
+        <td class="col-num"><div class="param-val param-val-list"><div class="param-item"><span class="param-key">Lv2〜Lv10</span><span class="param-sep">: </span><span class="param-body">+1</span></div><div class="param-item"><span class="param-key">Lv11〜</span><span class="param-sep">: </span><span class="param-body">+2</span></div></div></td>
         <td class="col-unit"><code class="inline-code">SP/Lv</code></td>
         <td class="col-prose"><div class="note-text">序盤（Lv2〜10）は+1SPで堅実に育成し、中盤以降（Lv11〜）は+2SPで2系統目以降の完成テンポを高めるため（Lv10=10SP, Lv15=20SP, Lv25=40SP。DEC-25）</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
@@ -3506,7 +4036,10 @@
         <td class="col-id"><a class="id-anchor" href="#PRM-36">PRM-36</a></td>
         <td class="col-cat"><span class="cat-label">装備</span></td>
         <td class="col-term"><strong>跳弾チャクラム単体ループ半径 (<code class="inline-code">RICOCHET_DISC_LOOP_RADIUS</code>)</strong></td>
-        <td class="col-num"><span class="param-val"><code class="inline-code">32</code>（ヒット位置起点の固定中心・1周 <code class="inline-code">2π</code>・一定線速度・壁接触時はループ解除）</span></td>
+        <td class="col-num"><div class="param-val param-val-mixed">
+      <div class="param-val-lead"><code class="inline-code">32</code></div>
+      <div class="param-val-note"><div class="param-note-item">ヒット位置起点の固定中心・1周 <code class="inline-code">2π</code>・一定線速度・壁接触時はループ解除</div></div>
+    </div></td>
         <td class="col-unit"><code class="inline-code">px</code></td>
         <td class="col-prose"><div class="note-text">次の未ヒット敵がいない単体・ボス戦時に、敵中心追従の公転ではなくヒット位置を接点とする固定円周ループを描かせてから再ヒットさせるため（軌道方針はDEC-25で確定、半径32pxはプレイテスト調整用のAI仮数値）</div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
@@ -3516,8 +4049,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/parameters.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="parameters">該当するパラメータはありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="parameters">該当するパラメータはありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -3595,18 +4130,28 @@
         </div>
       </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>名称</th><th>式（PRM参照）</th><th>入力</th><th>出力と単位</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="formulas">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="formulas">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>名称</th><th>式（PRM参照）</th><th>入力</th><th>出力と単位</th><th>状態</th><th>関連ID</th><th>元コード・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="FML-01" class="spec-row" data-section="formulas" data-status="Inferred" data-item-id="FML-01" data-source-file="specs/formulas.md">
         <td class="col-id"><a class="id-anchor" href="#FML-01">FML-01</a></td>
         <td class="col-term"><strong>必要経験値カーブ (<code class="inline-code">expToNext</code>)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">expToNext(1) = PRM-04[初期]</code></div><div class="formula-line"><code class="inline-code">Lv ≤ 15</code> は <code class="inline-code">expToNext(Lv) = round(expToNext(Lv - 1) × PRM-04[倍率1.32])</code></div><div class="formula-line"><code class="inline-code">Lv ≥ 16</code> は <code class="inline-code">expToNext(Lv) = expToNext(Lv - 1) + PRM-04[線形増分220]</code></div></div></div></td>
-        <td><code class="inline-code">Lv</code>（現在レベル）, <code class="inline-code">PRM-04</code></td>
-        <td><code class="inline-code">次Lv必要経験値 (EXP)</code> / <code class="inline-code">累積EXP (EXP)</code></td>
+        <td class="col-inputs"><code class="inline-code">Lv</code>（現在レベル）, <code class="inline-code">PRM-04</code></td>
+        <td class="col-output"><code class="inline-code">次Lv必要経験値 (EXP)</code> / <code class="inline-code">累積EXP (EXP)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-01">BIZ-GRW-01</a><a class="ref-link" href="#APP-GRW-01">APP-GRW-01</a><a class="ref-link" href="#PRM-04">PRM-04</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/engine.ts#createGameState</code>, <code class="inline-code">src/game/leveling.ts#getNextExpThreshold</code>, <code class="inline-code">src/game/leveling.ts#grantExpAndCheckLevelUp</code></div><div class="source-cell">
@@ -3618,8 +4163,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-02">FML-02</a></td>
         <td class="col-term"><strong>スキル強化SPコスト (<code class="inline-code">getSkillUpgradeCost</code>)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">currLv ≥ PRM-10[Tier別最大Lv] ? ∞ : (Tier3 ? (currLv === 0 ? PRM-09[Tier3 Lv1=2] : PRM-09[Tier3 Lv2=3]) : (Tier1 ? (currLv ≤ 2 ? PRM-09[Tier1 Lv1-3=1] : PRM-09[Tier1 Lv4-5=2]) : (currLv ≤ 2 ? PRM-09[Tier2 Lv1-3=1] : (currLv === 3 ? PRM-09[Tier2 Lv4=2] : PRM-09[Tier2 Lv5=3]))))</code></div></div></div></td>
-        <td><code class="inline-code">nodeId</code>, <code class="inline-code">currLv</code>（現在スキルLv）, <code class="inline-code">PRM-09</code>, <code class="inline-code">PRM-10</code></td>
-        <td><code class="inline-code">消費SP (SP)</code> / <code class="inline-code">1系統合計 20SP (Tier1:7 + Tier2:8 + Tier3:5)</code></td>
+        <td class="col-inputs"><code class="inline-code">nodeId</code>, <code class="inline-code">currLv</code>（現在スキルLv）, <code class="inline-code">PRM-09</code>, <code class="inline-code">PRM-10</code></td>
+        <td class="col-output"><code class="inline-code">消費SP (SP)</code> / <code class="inline-code">1系統合計 20SP (Tier1:7 + Tier2:8 + Tier3:5)</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-05">BIZ-GRW-05</a><a class="ref-link" href="#APP-GRW-05">APP-GRW-05</a><a class="ref-link" href="#DEC-03">DEC-03</a><a class="ref-link" href="#DEC-18">DEC-18</a><a class="ref-link" href="#DEC-20">DEC-20</a><a class="ref-link" href="#DEC-25">DEC-25</a><a class="ref-link" href="#PRM-09">PRM-09</a><a class="ref-link" href="#PRM-10">PRM-10</a><a class="ref-link" href="#FML-14">FML-14</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/skillTree.ts#getSkillUpgradeCost</code></div><div class="source-cell">
@@ -3631,8 +4176,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-03">FML-03</a></td>
         <td class="col-term"><strong>メイン武器（コアショット）威力</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">levelBaseBonus = PRM-18[min(18, round(max(0, playerLv - 1) × 1.2))]</code></div><div class="formula-line"><code class="inline-code">totalRef = round(PRM-17[基礎威力] × (1 + PRM-23[arm_base(Lv)]) × (1 + PRM-18[arm_parallel威力補正(Lv)])) + levelBaseBonus</code>（<code class="inline-code">arm_parallel</code> 威力補正は <code class="inline-code">0/+0/+8/+16/+25/+35%</code>）</div></div><div class="formula-group"><div class="formula-line">螺旋1発威力 <code class="inline-code">mainDmg = shotCount ≤ 1 ? totalRef : max(4, round(totalRef × 1.2 / shotCount))</code></div></div><div class="formula-group"><div class="formula-line">オーバークロック中心極太コアレーザー <code class="inline-code">centerLaserDmg = overclockLv ≥ 2 ? round(totalRef × 1.2) : (overclockLv === 1 ? round(totalRef × 0.8) : 0)</code></div></div><div class="formula-group"><div class="formula-line">誘導レーザー（<code class="inline-code">base_homing</code>）<code class="inline-code">homingDmg = homingCount &gt; 0 ? max(1, round(totalRef × PRM-18[誘導弾威力比=0.35])) : 0</code></div></div></div></td>
-        <td><code class="inline-code">playerLv</code>, <code class="inline-code">arm_base Lv</code>, <code class="inline-code">arm_parallel Lv</code>, <code class="inline-code">arm_overclock Lv</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
-        <td><code class="inline-code">螺旋1発ダメージ (DMG)</code> / <code class="inline-code">中心コアレーザーダメージ (DMG)</code> / <code class="inline-code">誘導レーザーダメージ (DMG)</code></td>
+        <td class="col-inputs"><code class="inline-code">playerLv</code>, <code class="inline-code">arm_base Lv</code>, <code class="inline-code">arm_parallel Lv</code>, <code class="inline-code">arm_overclock Lv</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
+        <td class="col-output"><code class="inline-code">螺旋1発ダメージ (DMG)</code> / <code class="inline-code">中心コアレーザーダメージ (DMG)</code> / <code class="inline-code">誘導レーザーダメージ (DMG)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-06">BIZ-CMB-06</a><a class="ref-link" href="#APP-CMB-06">APP-CMB-06</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#GLS-01">GLS-01</a><a class="ref-link" href="#PRM-17">PRM-17</a><a class="ref-link" href="#PRM-18">PRM-18</a><a class="ref-link" href="#PRM-23">PRM-23</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#DEC-19">DEC-19</a><a class="ref-link" href="#DEC-28">DEC-28</a><a class="ref-link" href="#DEC-29">DEC-29</a><a class="ref-link" href="#DEC-30">DEC-30</a><a class="ref-link" href="#DEC-31">DEC-31</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/loadout.ts#getPlayerBaseAttackStats</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3644,8 +4189,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-04">FML-04</a></td>
         <td class="col-term"><strong>メイン武器（コアショット）攻撃間隔 (<code class="inline-code">cooldown</code>)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">max(PRM-18[最小CD=0.20s], PRM-17[基礎CD] × max(PRM-18[CD倍率下限=0.55], 1 - PRM-23[arm_overclock(Lv)]))</code></div></div></div></td>
-        <td><code class="inline-code">arm_overclock Lv (0..2)</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
-        <td><code class="inline-code">攻撃間隔 (秒)</code></td>
+        <td class="col-inputs"><code class="inline-code">arm_overclock Lv (0..2)</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
+        <td class="col-output"><code class="inline-code">攻撃間隔 (秒)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-06">BIZ-CMB-06</a><a class="ref-link" href="#APP-CMB-06">APP-CMB-06</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#GLS-01">GLS-01</a><a class="ref-link" href="#PRM-17">PRM-17</a><a class="ref-link" href="#PRM-18">PRM-18</a><a class="ref-link" href="#PRM-23">PRM-23</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#DEC-19">DEC-19</a><a class="ref-link" href="#DEC-20">DEC-20</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/loadout.ts#getPlayerBaseAttackStats</code>, <code class="inline-code">src/game/skillTree.ts#computeSkillModifiers</code></div><div class="source-cell">
@@ -3657,8 +4202,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-05">FML-05</a></td>
         <td class="col-term"><strong>メイン武器（コアショット）射程・発射数・弾速・レーザー長</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">range = min(PRM-06, round(PRM-17[基礎射程] × (1 + PRM-23[def_sensor(Lv)]))) + PRM-23[arm_base射程加算(Lv)]</code>（要視線判定・最大290px）</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">shotCount = PRM-18[arm_base螺旋弾数(Lv): 1/2/4/6/6/8発]</code>（<code class="inline-code">shotCount ≥ 2</code> は逆位相2発1組を <code class="inline-code">0.065s</code> 遅延で最大4波連射・開始時のプレイヤー座標をスナップショット・振幅 <code class="inline-code">12px</code>、<code class="inline-code">arm_overclock</code> 習得で全弾貫通化＋中心極太貫通コアレーザー1本を同時発射）</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">homingCount = PRM-18[誘導レーザー数(Lv): 2/3/4/6/8発（Lv1解放）]</code>（滑らかな曲線リボントレイル：Phase1 タイト周回 約<code class="inline-code">44px</code>・約<code class="inline-code">0.26s</code> → Phase2 外側離脱 約<code class="inline-code">84px</code>・約<code class="inline-code">0.13s</code>［壁手前ガード］ → Phase3 弾自身座標 <code class="inline-code">(p.x, p.y)</code> 基準で最寄り視認敵へ高旋回＆約<code class="inline-code">1.75x</code> 急加速ダッシュ［単体ヒット・非貫通・要LoS］、敵不在時は <code class="inline-code">player.facingAngle</code> 基準の前方 <code class="inline-code">200px</code> へ収束直進）</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">speed = PRM-17[基礎弾速] + PRM-18[弾速加算(Lv)]</code></div></div><div class="formula-group"><div class="formula-line">中心極太コアレーザー長 <code class="inline-code">PRM-18[Lv1: 84px / Lv2: 112px]</code></div></div></div></td>
-        <td><code class="inline-code">arm_base Lv</code>, <code class="inline-code">arm_parallel Lv</code>, <code class="inline-code">arm_overclock Lv (0..2)</code>, <code class="inline-code">def_sensor Lv</code>, <code class="inline-code">PRM-06</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
-        <td><code class="inline-code">射程 (px)</code> / <code class="inline-code">発射数 (発)</code> / <code class="inline-code">誘導レーザー数 (発)</code> / <code class="inline-code">弾速 (px/s)</code> / <code class="inline-code">レーザー長 (px)</code></td>
+        <td class="col-inputs"><code class="inline-code">arm_base Lv</code>, <code class="inline-code">arm_parallel Lv</code>, <code class="inline-code">arm_overclock Lv (0..2)</code>, <code class="inline-code">def_sensor Lv</code>, <code class="inline-code">PRM-06</code>, <code class="inline-code">PRM-17</code>, <code class="inline-code">PRM-18</code>, <code class="inline-code">PRM-23</code></td>
+        <td class="col-output"><code class="inline-code">射程 (px)</code> / <code class="inline-code">発射数 (発)</code> / <code class="inline-code">誘導レーザー数 (発)</code> / <code class="inline-code">弾速 (px/s)</code> / <code class="inline-code">レーザー長 (px)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-03">BIZ-CMB-03</a><a class="ref-link" href="#BIZ-CMB-06">BIZ-CMB-06</a><a class="ref-link" href="#BIZ-CMB-07">BIZ-CMB-07</a><a class="ref-link" href="#APP-CMB-03">APP-CMB-03</a><a class="ref-link" href="#APP-CMB-06">APP-CMB-06</a><a class="ref-link" href="#INV-06">INV-06</a><a class="ref-link" href="#PRM-06">PRM-06</a><a class="ref-link" href="#PRM-17">PRM-17</a><a class="ref-link" href="#PRM-18">PRM-18</a><a class="ref-link" href="#PRM-23">PRM-23</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#DEC-19">DEC-19</a><a class="ref-link" href="#DEC-20">DEC-20</a><a class="ref-link" href="#DEC-21">DEC-21</a><a class="ref-link" href="#DEC-22">DEC-22</a><a class="ref-link" href="#DEC-28">DEC-28</a><a class="ref-link" href="#DEC-29">DEC-29</a><a class="ref-link" href="#DEC-30">DEC-30</a><a class="ref-link" href="#DEC-31">DEC-31</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/loadout.ts#getPlayerBaseAttackStats</code>, <code class="inline-code">src/game/engine.ts#stepGame</code>, <code class="inline-code">src/render/canvasRenderer.ts#renderGame</code></div><div class="source-cell">
@@ -3670,8 +4215,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-06">FML-06</a></td>
         <td class="col-term"><strong>サブ装備ダメージ・実効クールダウン</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">lv = clamp(1, PRM-13[上限8], itemLv)</code> とし</div><div class="formula-line"><code class="inline-code">dmg = PRM-20[基礎威力] × (1 + (lv - 1) × PRM-22[Lv威力倍率])</code></div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">cd = PRM-20[基礎CD] × max(PRM-22[CD倍率下限=0.55], 1 - (lv - 1) × PRM-22[LvCD短縮])</code></div></div></div></td>
-        <td><code class="inline-code">equipmentId</code>, <code class="inline-code">itemLv</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-20</code>, <code class="inline-code">PRM-22</code></td>
-        <td><code class="inline-code">装備ダメージ (DMG)</code> / <code class="inline-code">発動間隔 (秒)</code></td>
+        <td class="col-inputs"><code class="inline-code">equipmentId</code>, <code class="inline-code">itemLv</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-20</code>, <code class="inline-code">PRM-22</code></td>
+        <td class="col-output"><code class="inline-code">装備ダメージ (DMG)</code> / <code class="inline-code">発動間隔 (秒)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-02">BIZ-CMB-02</a><a class="ref-link" href="#BIZ-CMB-05">BIZ-CMB-05</a><a class="ref-link" href="#APP-CMB-02">APP-CMB-02</a><a class="ref-link" href="#APP-CMB-05">APP-CMB-05</a><a class="ref-link" href="#PRM-13">PRM-13</a><a class="ref-link" href="#PRM-20">PRM-20</a><a class="ref-link" href="#PRM-22">PRM-22</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#DEC-16">DEC-16</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/equipment.ts#getEquipmentDamage</code>, <code class="inline-code">src/game/equipment.ts#getEquipmentCooldownMultiplier</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3683,8 +4228,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-07">FML-07</a></td>
         <td class="col-term"><strong>サブ装備2段階進化式（Lv1-6展開 / Lv7-8能力特化）</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">lv = clamp(1, PRM-13, itemLv)</code></div><div class="formula-line"><code class="inline-code">evo = min(6, lv)</code></div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">orbit</code></div><div class="formula-line"><code class="inline-code">bits = min(6, evo)</code></div><div class="formula-line"><code class="inline-code">r = min(PRM-06 × 0.68, (PRM-19[orbit基礎]+(evo-1) × 2+max(0,lv-6) × 4) × (1+PRM-23[def_sensor]))</code></div><div class="formula-line"><code class="inline-code">ω = PRM-22[clamp(1.6,5.2, 5.0/bits<sup>0.55</sup>)]</code></div><div class="formula-line">内側敵速度 <code class="inline-code">×PRM-19[0.86]</code></div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">blade</code></div><div class="formula-line"><code class="inline-code">r = min(PRM-06, (PRM-19[blade基礎]+(evo-1) × 10+max(0,lv-6) × 14) × (1+PRM-23[def_sensor]))</code></div><div class="formula-line"><code class="inline-code">halfArc = PRM-21[1.00+(evo-1) × 0.06]</code></div><div class="formula-line"><code class="inline-code">thickness = PRM-21[round(min(38, 24+(lv-1) × 1.4))]</code> (扇形維持＋敵弾反射)</div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">drone</code></div><div class="formula-line"><code class="inline-code">count = min(4, 1+floor(evo/2))</code></div><div class="formula-line"><code class="inline-code">r = min(PRM-06, (PRM-19[drone基礎]+max(0,lv-6) × 8) × (1+PRM-23[def_sensor]))</code></div><div class="formula-line"><code class="inline-code">speed = PRM-22[430+(lv-1) × 18]</code> (<code class="inline-code">Lv1=430</code>)</div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">coil</code></div><div class="formula-line"><code class="inline-code">r = min(PRM-06, (PRM-19[coil基礎]+(evo-1) × 12+max(0,lv-6) × 16) × (1+PRM-23[def_sensor]))</code></div><div class="formula-line"><code class="inline-code">targets = 2+evo</code></div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">disc</code></div><div class="formula-line"><code class="inline-code">count = 1</code></div><div class="formula-line"><code class="inline-code">bounces = 1+evo</code></div><div class="formula-line"><code class="inline-code">wallBounces = 3</code></div><div class="formula-line"><code class="inline-code">turnRate = 7.5+(evo-1) × 1.2+max(0,lv-6) × 0.6</code></div><div class="formula-line"><code class="inline-code">r = min(PRM-06, (PRM-19[disc基礎]+max(0,lv-6) × 8) × (1+PRM-23[def_sensor]))</code></div><div class="formula-line"><code class="inline-code">speed = PRM-22[disc初速360]+(lv-1) × PRM-22[disc速度増分20]</code> (<code class="inline-code">Lv1=360</code>起点、対象不在時はヒット位置起点の固定中心で半径 <code class="inline-code">PRM-36</code> を一定線速度で1周 <code class="inline-code">2π</code> 回転後[壁接触時はループ解除]に再ヒット)</div></div></div></td>
-        <td><code class="inline-code">equipmentId</code>, <code class="inline-code">itemLv</code>, <code class="inline-code">def_sensor Lv</code>, <code class="inline-code">PRM-06</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-19</code>, <code class="inline-code">PRM-21</code>, <code class="inline-code">PRM-22</code>, <code class="inline-code">PRM-23</code>, <code class="inline-code">PRM-36</code></td>
-        <td><code class="inline-code">展開数 (個/機/枚)</code> / <code class="inline-code">射程・半径 (px)</code> / <code class="inline-code">角速度・連鎖・跳弾</code></td>
+        <td class="col-inputs"><code class="inline-code">equipmentId</code>, <code class="inline-code">itemLv</code>, <code class="inline-code">def_sensor Lv</code>, <code class="inline-code">PRM-06</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-19</code>, <code class="inline-code">PRM-21</code>, <code class="inline-code">PRM-22</code>, <code class="inline-code">PRM-23</code>, <code class="inline-code">PRM-36</code></td>
+        <td class="col-output"><code class="inline-code">展開数 (個/機/枚)</code> / <code class="inline-code">射程・半径 (px)</code> / <code class="inline-code">角速度・連鎖・跳弾</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-05">BIZ-CMB-05</a><a class="ref-link" href="#APP-CMB-05">APP-CMB-05</a><a class="ref-link" href="#GLS-02">GLS-02</a><a class="ref-link" href="#GLS-12">GLS-12</a><a class="ref-link" href="#PRM-06">PRM-06</a><a class="ref-link" href="#PRM-13">PRM-13</a><a class="ref-link" href="#PRM-19">PRM-19</a><a class="ref-link" href="#PRM-21">PRM-21</a><a class="ref-link" href="#PRM-22">PRM-22</a><a class="ref-link" href="#PRM-23">PRM-23</a><a class="ref-link" href="#PRM-36">PRM-36</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-11">DEC-11</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#DEC-16">DEC-16</a><a class="ref-link" href="#DEC-25">DEC-25</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/equipment.ts#getOrbitBitCount</code>, <code class="inline-code">src/game/equipment.ts#getOrbitShieldRadius</code>, <code class="inline-code">src/game/equipment.ts#getOrbitShieldAngularSpeed</code>, <code class="inline-code">src/game/equipment.ts#getSeekerDroneCount</code>, <code class="inline-code">src/game/equipment.ts#getSeekerDroneRange</code>, <code class="inline-code">src/game/equipment.ts#getPulseBladeStats</code>, <code class="inline-code">src/game/equipment.ts#getReactiveCoilStats</code>, <code class="inline-code">src/game/equipment.ts#getRicochetDiscStats</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3696,8 +4241,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-08">FML-08</a></td>
         <td class="col-term"><strong>ドロップ装備レベル抽選期待値 (<code class="inline-code">mob_loot</code> 品質補正)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line">所持装備0個（未所持時）は抽選せず <code class="inline-code">1</code> 固定（<code class="inline-code">E[Lv] = 1</code>）</div></div><div class="formula-group"><div class="formula-line">所持1個以上時は <code class="inline-code">M = min(所持装備Lv)</code></div><div class="formula-line"><code class="inline-code">t = PRM-24[dropQualityTier]</code></div><div class="formula-line"><code class="inline-code">p<sub>-1</sub> = max(0, 0.20 - 0.04 × t)</code></div><div class="formula-line"><code class="inline-code">p<sub>+1</sub> = 0.22 + 0.036 × t</code></div><div class="formula-line"><code class="inline-code">p<sub>+2</sub> = 0.08 + 0.024 × t</code></div><div class="formula-line"><code class="inline-code">p<sub>0</sub> = 1 - p<sub>-1</sub> - p<sub>+1</sub> - p<sub>+2</sub></code> とし</div><div class="formula-line">各分岐上限 <code class="inline-code">PRM-13 (Lv8)</code> クランプ込みで <code class="inline-code">E[Lv] = p<sub>-1</sub> × max(1, M - 1) + p<sub>0</sub> × M + p<sub>+1</sub> × min(PRM-13, M + 1) + p<sub>+2</sub> × min(PRM-13, M + 2)</code></div></div></div></td>
-        <td><code class="inline-code">M</code>（所持最低装備Lv）, <code class="inline-code">t</code>（<code class="inline-code">mob_loot</code> Lv）, <code class="inline-code">PRM-07</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-24</code>, <code class="inline-code">PRM-25</code></td>
-        <td><code class="inline-code">期待ドロップLv (Lv)</code></td>
+        <td class="col-inputs"><code class="inline-code">M</code>（所持最低装備Lv）, <code class="inline-code">t</code>（<code class="inline-code">mob_loot</code> Lv）, <code class="inline-code">PRM-07</code>, <code class="inline-code">PRM-13</code>, <code class="inline-code">PRM-24</code>, <code class="inline-code">PRM-25</code></td>
+        <td class="col-output"><code class="inline-code">期待ドロップLv (Lv)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-07">BIZ-GRW-07</a><a class="ref-link" href="#BIZ-GRW-10">BIZ-GRW-10</a><a class="ref-link" href="#APP-GRW-07">APP-GRW-07</a><a class="ref-link" href="#DEC-04">DEC-04</a><a class="ref-link" href="#DEC-12">DEC-12</a><a class="ref-link" href="#PRM-07">PRM-07</a><a class="ref-link" href="#PRM-13">PRM-13</a><a class="ref-link" href="#PRM-24">PRM-24</a><a class="ref-link" href="#PRM-25">PRM-25</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/loadout.ts#rollDropEquipmentLevel</code></div><div class="source-cell">
@@ -3709,8 +4254,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-09">FML-09</a></td>
         <td class="col-term"><strong>敵基礎ステータス・種別・守護中ボス／大ボス補正</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">baseHp = PRM-26[基礎HP]+(F-1) × PRM-26[階層HP]+floor((F-1)<sup>2</sup> × 3.5)</code></div><div class="formula-line"><code class="inline-code">baseSpd = PRM-26[基礎速度]+min(PRM-26[速度上限],(F-1) × PRM-26[階層速度])</code></div><div class="formula-line"><code class="inline-code">baseDmg = PRM-26[基礎攻撃]+(F-1) × PRM-26[階層攻撃]</code> に種別倍率（<code class="inline-code">PRM-27</code> / <code class="inline-code">PRM-26</code> / <code class="inline-code">PRM-31[scout追撃速度]</code>）を乗算</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">normal</code> 射撃は <code class="inline-code">playerLv</code> 連動（<code class="inline-code">PRM-26</code>）</div><div class="formula-line">4F+は無敵突進（<code class="inline-code">PRM-26</code>）</div><div class="formula-line"><code class="inline-code">tank</code> は階層連射スケーリング付き放物線迫撃砲（<code class="inline-code">PRM-27</code>）</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">3/6/9F</code>守護中ボスおよび<code class="inline-code">10F毎</code>大ボスは <code class="inline-code">tank</code> 種別値（<code class="inline-code">HP×2.4 / 速度×0.56 / 攻撃×1.45</code>）をベースに</div><div class="formula-line"><code class="inline-code">3/6/9F</code>守護中ボスは <code class="inline-code">PRM-14</code> (<code class="inline-code">2.2×(1+0.14 × (playerLv-1))</code>・速度<code class="inline-code">108+min(24,F × 2)</code>・攻撃<code class="inline-code">×1.25</code>)</div><div class="formula-line"><code class="inline-code">10F毎</code>大ボスは <code class="inline-code">PRM-30</code> (<code class="inline-code">2.5×(1+0.16 × (playerLv-1))</code>・速度<code class="inline-code">×1.15</code>[下限58]・攻撃<code class="inline-code">×1.35</code>) を乗算</div></div></div></td>
-        <td><code class="inline-code">F</code>（階層）, <code class="inline-code">playerLv</code>, <code class="inline-code">enemyKind</code>, <code class="inline-code">isRoomBoss</code>, <code class="inline-code">isGrandBoss</code>, <code class="inline-code">PRM-14</code>, <code class="inline-code">PRM-26</code>, <code class="inline-code">PRM-27</code>, <code class="inline-code">PRM-30</code>, <code class="inline-code">PRM-31</code></td>
-        <td><code class="inline-code">敵HP (HP)</code> / <code class="inline-code">移動速度 (px/s)</code> / <code class="inline-code">攻撃力 (DMG)</code></td>
+        <td class="col-inputs"><code class="inline-code">F</code>（階層）, <code class="inline-code">playerLv</code>, <code class="inline-code">enemyKind</code>, <code class="inline-code">isRoomBoss</code>, <code class="inline-code">isGrandBoss</code>, <code class="inline-code">PRM-14</code>, <code class="inline-code">PRM-26</code>, <code class="inline-code">PRM-27</code>, <code class="inline-code">PRM-30</code>, <code class="inline-code">PRM-31</code></td>
+        <td class="col-output"><code class="inline-code">敵HP (HP)</code> / <code class="inline-code">移動速度 (px/s)</code> / <code class="inline-code">攻撃力 (DMG)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-04">BIZ-EXP-04</a><a class="ref-link" href="#BIZ-EXP-07">BIZ-EXP-07</a><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a><a class="ref-link" href="#APP-MAP-07">APP-MAP-07</a><a class="ref-link" href="#APP-BOS-02">APP-BOS-02</a><a class="ref-link" href="#PRM-14">PRM-14</a><a class="ref-link" href="#PRM-26">PRM-26</a><a class="ref-link" href="#PRM-27">PRM-27</a><a class="ref-link" href="#PRM-30">PRM-30</a><a class="ref-link" href="#PRM-31">PRM-31</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-11">DEC-11</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/steps/enemies/archetypes.ts#getNormalEnemyShotStats</code>, <code class="inline-code">src/game/steps/enemies/archetypes.ts#getTankMortarSpec</code>, <code class="inline-code">src/game/spawn.ts#createEnemyByKind</code>, <code class="inline-code">src/game/spawn.ts#populateFloor</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3722,8 +4267,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-10">FML-10</a></td>
         <td class="col-term"><strong>フロア規模・同時敵上限・部屋限定リポップ間隔</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-group-label">通常/守護階</div><div class="formula-line"><code class="inline-code">width = min(PRM-28[最大幅], PRM-28[初期幅]+F × PRM-28[幅増分])</code></div><div class="formula-line"><code class="inline-code">height = min(PRM-28[最大高], PRM-28[初期高]+F × PRM-28[高増分])</code></div><div class="formula-line"><code class="inline-code">rooms = min(PRM-28[最大室], PRM-28[初期室]+F)</code></div></div><div class="formula-group"><div class="formula-group-label"><code class="inline-code">10F毎</code>ボス階</div><div class="formula-line"><code class="inline-code">PRM-28[62×34]</code> (<code class="inline-code">PRM-16</code> 前室+アリーナ+奥階段部屋)</div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">maxAlive = F ≤ 10 ? min(72, 26+F × 4) : PRM-28[11F+上限52]</code>（ただしボス戦アリーナ内非ボス同時上限は <code class="inline-code">PRM-15[10体]</code>）</div><div class="formula-line">部屋限定 <code class="inline-code">respawn = boss戦? PRM-15[5.0s] (大ボス覚醒時初回 PRM-15[2.0s] へ短縮・2〜3体) : (F ≥ 11 ? PRM-15[9.5s] : max(PRM-15[最小間隔7.5s], PRM-15[通常間隔14s]-(F-1) × PRM-28[短縮0.85/F]))</code></div></div></div></td>
-        <td><code class="inline-code">F</code>（階層）, <code class="inline-code">floorType</code>, <code class="inline-code">PRM-15</code>, <code class="inline-code">PRM-16</code>, <code class="inline-code">PRM-28</code></td>
-        <td><code class="inline-code">サイズ (タイル)</code> / <code class="inline-code">部屋数 (室)</code> / <code class="inline-code">上限 (体)</code> / <code class="inline-code">間隔 (秒)</code></td>
+        <td class="col-inputs"><code class="inline-code">F</code>（階層）, <code class="inline-code">floorType</code>, <code class="inline-code">PRM-15</code>, <code class="inline-code">PRM-16</code>, <code class="inline-code">PRM-28</code></td>
+        <td class="col-output"><code class="inline-code">サイズ (タイル)</code> / <code class="inline-code">部屋数 (室)</code> / <code class="inline-code">上限 (体)</code> / <code class="inline-code">間隔 (秒)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-01">BIZ-EXP-01</a><a class="ref-link" href="#BIZ-EXP-04">BIZ-EXP-04</a><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a><a class="ref-link" href="#APP-MAP-04">APP-MAP-04</a><a class="ref-link" href="#PRM-11">PRM-11</a><a class="ref-link" href="#PRM-15">PRM-15</a><a class="ref-link" href="#PRM-16">PRM-16</a><a class="ref-link" href="#PRM-28">PRM-28</a><a class="ref-link" href="#NG-11">NG-11</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-34">DEC-34</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/core/dungeon.ts#generateBossFloor</code>, <code class="inline-code">src/core/dungeon.ts#generateDungeon</code>, <code class="inline-code">src/game/steps/enemies/lifecycle.ts#stepFloorRespawn</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3735,8 +4280,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-11">FML-11</a></td>
         <td class="col-term"><strong>カメラズーム倍率 (<code class="inline-code">computeCameraZoom</code>)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">zoom = min(PRM-29[maxZoom], max(PRM-12[minZoom], viewportW / PRM-12[目標幅]), max(PRM-12[minZoom], viewportH / PRM-29[基準高]))</code></div></div></div></td>
-        <td><code class="inline-code">viewportW</code>, <code class="inline-code">viewportH</code>, <code class="inline-code">PRM-12</code>, <code class="inline-code">PRM-29</code></td>
-        <td><code class="inline-code">ズーム倍率 (倍)</code></td>
+        <td class="col-inputs"><code class="inline-code">viewportW</code>, <code class="inline-code">viewportH</code>, <code class="inline-code">PRM-12</code>, <code class="inline-code">PRM-29</code></td>
+        <td class="col-output"><code class="inline-code">ズーム倍率 (倍)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-06">BIZ-EXP-06</a><a class="ref-link" href="#APP-MAP-06">APP-MAP-06</a><a class="ref-link" href="#PRM-12">PRM-12</a><a class="ref-link" href="#PRM-29">PRM-29</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/render/canvasRenderer.ts#computeCameraZoom</code></div><div class="source-cell">
@@ -3748,8 +4293,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-12">FML-12</a></td>
         <td class="col-term"><strong>スキルノード成長カーブ（Lv4〜5急上昇）</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">effect(nodeId, Lv) = PRM-23[nodeId][Lv]</code>（<code class="inline-code">Lv ∈ 0..PRM-10[最大Lv]</code>、必要SPは <code class="inline-code">FML-02</code> に従う）</div></div></div></td>
-        <td><code class="inline-code">nodeId</code>, <code class="inline-code">Lv</code>, <code class="inline-code">PRM-10</code>, <code class="inline-code">PRM-23</code></td>
-        <td><code class="inline-code">効果量 (% / px / 秒 / DMG)</code></td>
+        <td class="col-inputs"><code class="inline-code">nodeId</code>, <code class="inline-code">Lv</code>, <code class="inline-code">PRM-10</code>, <code class="inline-code">PRM-23</code></td>
+        <td class="col-output"><code class="inline-code">効果量 (% / px / 秒 / DMG)</code></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-02">BIZ-GRW-02</a><a class="ref-link" href="#BIZ-GRW-05">BIZ-GRW-05</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#APP-GRW-05">APP-GRW-05</a><a class="ref-link" href="#GLS-04">GLS-04</a><a class="ref-link" href="#PRM-10">PRM-10</a><a class="ref-link" href="#PRM-23">PRM-23</a><a class="ref-link" href="#FML-02">FML-02</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/skillTree.ts#computeSkillModifiers</code>, <code class="inline-code">src/game/skillTree.ts#getSkillEffectSummary</code>, <code class="inline-code">src/game/skillTree.ts#getSkillDetailedSpec</code></div><div class="source-cell">
@@ -3761,8 +4306,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-13">FML-13</a></td>
         <td class="col-term"><strong>時間経過による自然回復量</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">ΔHP<sub>regen</sub>(dt) = PRM-03 × dt</code>（<code class="inline-code">PRM-03</code> の定義に従い時間経過での自動回復なし）</div></div></div></td>
-        <td><code class="inline-code">dt</code>（経過秒）, <code class="inline-code">PRM-03</code></td>
-        <td><code class="inline-code">自然回復量 (HP)</code></td>
+        <td class="col-inputs"><code class="inline-code">dt</code>（経過秒）, <code class="inline-code">PRM-03</code></td>
+        <td class="col-output"><code class="inline-code">自然回復量 (HP)</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-03">BIZ-EXP-03</a><a class="ref-link" href="#APP-MAP-03">APP-MAP-03</a><a class="ref-link" href="#INV-02">INV-02</a><a class="ref-link" href="#PRM-03">PRM-03</a><a class="ref-link" href="#NG-05">NG-05</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/engine.ts#createGameState</code>, <code class="inline-code">src/game/engine.ts#stepGame</code></div><div class="source-cell">
@@ -3774,8 +4319,8 @@
         <td class="col-id"><a class="id-anchor" href="#FML-14">FML-14</a></td>
         <td class="col-term"><strong>レベル別獲得SP・累計SPカーブ (<code class="inline-code">getLevelUpSkillPoints</code>)</strong></td>
         <td class="col-formula"><div class="formula-expr"><div class="formula-group"><div class="formula-line"><code class="inline-code">gainSP(Lv) = Lv ≤ 10 ? PRM-35[Lv2-10=+1] : PRM-35[Lv11+=+2]</code></div></div><div class="formula-group"><div class="formula-line"><code class="inline-code">cumSP(Lv) = PRM-34[初期1] + min(9, max(0, Lv - 1)) × PRM-35[+1] + max(0, Lv - 10) × PRM-35[+2]</code>（<code class="inline-code">Lv10=10SP</code>, <code class="inline-code">Lv15=20SP</code>, <code class="inline-code">Lv25=40SP</code>）</div></div></div></td>
-        <td><code class="inline-code">Lv</code>（プレイヤー現在レベル）, <code class="inline-code">PRM-34</code>, <code class="inline-code">PRM-35</code></td>
-        <td><code class="inline-code">獲得SP (SP)</code> / <code class="inline-code">累計獲得SP (SP)</code></td>
+        <td class="col-inputs"><code class="inline-code">Lv</code>（プレイヤー現在レベル）, <code class="inline-code">PRM-34</code>, <code class="inline-code">PRM-35</code></td>
+        <td class="col-output"><code class="inline-code">獲得SP (SP)</code> / <code class="inline-code">累計獲得SP (SP)</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-01">BIZ-GRW-01</a><a class="ref-link" href="#BIZ-GRW-05">BIZ-GRW-05</a><a class="ref-link" href="#APP-GRW-01">APP-GRW-01</a><a class="ref-link" href="#APP-GRW-05">APP-GRW-05</a><a class="ref-link" href="#PRM-09">PRM-09</a><a class="ref-link" href="#PRM-34">PRM-34</a><a class="ref-link" href="#PRM-35">PRM-35</a><a class="ref-link" href="#FML-02">FML-02</a><a class="ref-link" href="#DEC-25">DEC-25</a></div></td>
         <td class="col-source"><div class="sub-code"><code class="inline-code">src/game/engine.ts#createGameState</code>, <code class="inline-code">src/game/leveling.ts#getLevelUpSkillPoints</code>, <code class="inline-code">src/game/leveling.ts#grantExpAndCheckLevelUp</code></div><div class="source-cell">
@@ -3783,8 +4328,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/formulas.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="formulas">該当する計算式はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="formulas">該当する計算式はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -3796,14 +4343,120 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/state-transitions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-
     <div class="mermaid-block">
-            <div class="mermaid-toolbar">
-              <span id="mermaidStatus" class="mermaid-status">Mermaid 図を描画中（失敗時はソース表示に自動切替）</span>
-              <button type="button" id="toggleMermaidSourceBtn" class="mini-btn">Mermaid ソース表示切替</button>
-            </div>
-            <div id="mermaidDiagram" class="mermaid-diagram hidden"></div>
-            <pre id="mermaidSource" class="mermaid-source"><code>stateDiagram-v2
+          <div class="mermaid-toolbar">
+            <span id="mermaidStatus" class="mermaid-status">構造化状態遷移図を表示中（非対応構文時は Mermaid / ソースへフォールバック）</span>
+            <button type="button" id="toggleMermaidSourceBtn" class="mini-btn">Mermaid ソース表示切替</button>
+          </div>
+          <div id="mermaidDiagram" class="mermaid-diagram mermaid-diagram-structured" data-diagram-mode="structured"><div class="sd-root">
+    <div class="sd-top-flow">
+    <div class="sd-flow-track">
+      <span class="sd-start-dot" title="初期状態 [*]" aria-label="初期状態"></span>
+      <div class="sd-chain-step">
+          <svg class="sd-arrow-h" viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">
+    <line x1="2" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+    <polyline points="17,3 23,7 17,11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+          <span class="sd-edge-pill">createGameState({ initialStatus: &#39;title&#39; }) (タイトル待機)</span>
+          <svg class="sd-arrow-h" viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">
+    <line x1="2" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+    <polyline points="17,3 23,7 17,11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+        </div>
+        <button type="button" class="sd-node sd-node-entry" data-state-node="title" aria-pressed="false">
+          <span class="sd-node-name">title</span>
+          
+        </button><div class="sd-chain-step">
+          <svg class="sd-arrow-h" viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">
+    <line x1="2" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+    <polyline points="17,3 23,7 17,11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+          <span class="sd-edge-pill">STARTボタン / Enter / Space (1F開始)</span>
+          <svg class="sd-arrow-h" viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">
+    <line x1="2" y1="7" x2="21" y2="7" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+    <polyline points="17,3 23,7 17,11" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+        </div>
+        <button type="button" class="sd-node sd-node-hub" data-state-node="playing" aria-pressed="false">
+          <span class="sd-node-name">playing</span>
+          <span class="sd-node-badge">中心状態</span>
+        </button>
+    </div>
+    <div class="sd-self-loop-card">
+          <div class="sd-self-loop-head">
+            <span class="sd-loop-icon" aria-hidden="true">↻</span>
+            <span class="sd-loop-title">自己ループ (playing → playing)</span>
+          </div>
+          <div class="sd-self-loop-label">階段到達 (通常階は無条件 / 3,6,9,10Fはボス撃破後)</div>
+        </div>
+  </div>
+    <div class="sd-branch-connector" aria-hidden="true">
+      <div class="sd-trunk-line"></div>
+      <div class="sd-bus-line"></div>
+    </div>
+    <div class="sd-branches" style="--sd-branch-count:3">
+      <div class="sd-branch-col" data-branch-role="accent-purple">
+        <div class="sd-branch-stem" aria-hidden="true"></div>
+        <div class="sd-edge-stack">
+          <div class="sd-edge-card sd-edge-out">
+            <div class="sd-edge-dir">↓ playing → skill_tree</div>
+            <div class="sd-edge-text">ESC / K / SKILL・GEARスイッチ (時間停止・2タブ)</div>
+          </div>
+          <div class="sd-edge-card sd-edge-back">
+            <div class="sd-edge-dir">↑ skill_tree → playing</div>
+            <div class="sd-edge-text">ESC / K / 閉じるボタン / 同タブボタン</div>
+          </div>
+        </div>
+        <div class="sd-branch-arrow" aria-hidden="true"><span>↓ ↑</span></div>
+        <button type="button" class="sd-node sd-node-accent-purple" data-state-node="skill_tree" aria-pressed="false">
+          <span class="sd-node-name">skill_tree</span>
+        </button>
+      </div><div class="sd-branch-col" data-branch-role="accent-amber">
+        <div class="sd-branch-stem" aria-hidden="true"></div>
+        <div class="sd-edge-stack">
+          <div class="sd-edge-card sd-edge-out">
+            <div class="sd-edge-dir">↓ playing → equip_choice</div>
+            <div class="sd-edge-text">枠満杯時に未所持装備取得 または 所持中より+2Lv以上の同種装備取得</div>
+          </div>
+          <div class="sd-edge-card sd-edge-back">
+            <div class="sd-edge-dir">↑ equip_choice → playing</div>
+            <div class="sd-edge-text">入れ替え または スクラップ＆ビルド (ESC/K・キャンセル不可)</div>
+          </div>
+        </div>
+        <div class="sd-branch-arrow" aria-hidden="true"><span>↓ ↑</span></div>
+        <button type="button" class="sd-node sd-node-accent-amber" data-state-node="equip_choice" aria-pressed="false">
+          <span class="sd-node-name">equip_choice</span>
+        </button>
+      </div><div class="sd-branch-col" data-branch-role="danger">
+        <div class="sd-branch-stem" aria-hidden="true"></div>
+        <div class="sd-edge-stack">
+          <div class="sd-edge-card sd-edge-out">
+            <div class="sd-edge-dir">↓ playing → gameover</div>
+            <div class="sd-edge-text">player.hp &lt;= 0</div>
+          </div>
+          <div class="sd-edge-card sd-edge-back">
+            <div class="sd-edge-dir">↑ gameover → playing</div>
+            <div class="sd-edge-text">リトライ (1F再生成)</div>
+          </div>
+        </div>
+        <div class="sd-branch-arrow" aria-hidden="true"><span>↓ ↑</span></div>
+        <button type="button" class="sd-node sd-node-danger" data-state-node="gameover" aria-pressed="false">
+          <span class="sd-node-name">gameover</span>
+        </button>
+      </div>
+    </div>
+    <div class="sd-footer">
+    <div class="sd-footer-actions">
+      <span class="sd-hint">状態ノードをクリックすると下の状態遷移一覧で関連行をハイライトします</span>
+      <button type="button" class="mini-btn sd-clear-btn hidden" id="clearStateFilterBtn">ハイライト解除</button>
+    </div>
+    <div class="sd-undef-summary">
+          <span>未定義の状態遷移あり:</span>
+          <a class="id-anchor" href="#ST-10">ST-10 ↗</a>
+        </div>
+  </div>
+  </div></div>
+          <pre id="mermaidSource" class="mermaid-source hidden"><code>stateDiagram-v2
   [*] --&gt; title : createGameState({ initialStatus: &#39;title&#39; }) (タイトル待機)
   title --&gt; playing : STARTボタン / Enter / Space (1F開始)
   playing --&gt; skill_tree : ESC / K / SKILL・GEARスイッチ (時間停止・2タブ)
@@ -3813,19 +4466,28 @@
   playing --&gt; playing : 階段到達 (通常階は無条件 / 3,6,9,10Fはボス撃破後)
   playing --&gt; gameover : player.hp &lt;= 0
   gameover --&gt; playing : リトライ (1F再生成)</code></pre>
-          </div>
-
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>遷移元</th><th>トリガー・条件</th><th>遷移先</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
-        </thead>
-        <tbody>
+        </div>
+    
+    <div class="doc-table-shell" data-table-shell="transitions">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="transitions">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>遷移元</th><th>トリガー・条件</th><th>遷移先</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="ST-01" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-01" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-01">ST-01</a></td>
-        <td><code class="inline-code">playing</code></td>
-        <td>上HUDのスキル／ギアピル、下部コックピットの <code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code> スイッチ押下、または <code class="inline-code">ESC</code> / <code class="inline-code">K</code> キー入力</td>
-        <td><code class="inline-code">skill_tree</code></td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
+        <td class="col-prose">上HUDのスキル／ギアピル、下部コックピットの <code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code> スイッチ押下、または <code class="inline-code">ESC</code> / <code class="inline-code">K</code> キー入力</td>
+        <td class="col-state"><code class="inline-code">skill_tree</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-02">BIZ-EXP-02</a><a class="ref-link" href="#BIZ-EXP-11">BIZ-EXP-11</a><a class="ref-link" href="#APP-MAP-02">APP-MAP-02</a><a class="ref-link" href="#APP-MAP-10">APP-MAP-10</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#GLS-04">GLS-04</a><a class="ref-link" href="#GLS-14">GLS-14</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-17">DEC-17</a><a class="ref-link" href="#DEC-23">DEC-23</a><a class="ref-link" href="#DEC-24">DEC-24</a><a class="ref-link" href="#DEC-30">DEC-30</a></div></td>
         <td class="col-source"><div class="note-text">シミュレーションを完全停止して2タブ（「スキル」「装備・ギア」）構成のポーズモーダルを表示（<code class="inline-code">SKILL</code> 側はスキルタブ、<code class="inline-code">GEAR</code> 側は装備・ギアタブを直接開き、<code class="inline-code">ESC</code>/<code class="inline-code">K</code> は前回タブで開く）</div><div class="source-cell">
@@ -3835,9 +4497,9 @@
       </tr>
       <tr id="ST-02" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-02" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-02">ST-02</a></td>
-        <td><code class="inline-code">skill_tree</code></td>
-        <td>閉じるボタン・<code class="inline-code">ESC</code> / <code class="inline-code">K</code> キー・または開いているのと同じタブ側のスイッチ（<code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code>）押下</td>
-        <td><code class="inline-code">playing</code></td>
+        <td class="col-state"><code class="inline-code">skill_tree</code></td>
+        <td class="col-prose">閉じるボタン・<code class="inline-code">ESC</code> / <code class="inline-code">K</code> キー・または開いているのと同じタブ側のスイッチ（<code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code>）押下</td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-02">BIZ-EXP-02</a><a class="ref-link" href="#BIZ-EXP-11">BIZ-EXP-11</a><a class="ref-link" href="#APP-MAP-02">APP-MAP-02</a><a class="ref-link" href="#APP-MAP-10">APP-MAP-10</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#GLS-04">GLS-04</a><a class="ref-link" href="#GLS-14">GLS-14</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-17">DEC-17</a><a class="ref-link" href="#DEC-23">DEC-23</a><a class="ref-link" href="#DEC-24">DEC-24</a><a class="ref-link" href="#DEC-30">DEC-30</a></div></td>
         <td class="col-source"><div class="note-text">スキル配分・装備確認後に探索再開（別タブ側のスイッチまたはタブバー押下時はモーダル内でタブを切替）</div><div class="source-cell">
@@ -3847,9 +4509,9 @@
       </tr>
       <tr id="ST-03" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-03" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-03">ST-03</a></td>
-        <td><code class="inline-code">playing</code></td>
-        <td>装備枠（現在上限）が満杯の状態で未所持装備を拾う、または空き枠の有無にかかわらず所持中と同種かつ+2Lv以上（ドロップLv &gt;= 装備中Lv + 2）の装備を拾う</td>
-        <td><code class="inline-code">equip_choice</code></td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
+        <td class="col-prose">装備枠（現在上限）が満杯の状態で未所持装備を拾う、または空き枠の有無にかかわらず所持中と同種かつ+2Lv以上（ドロップLv &gt;= 装備中Lv + 2）の装備を拾う</td>
+        <td class="col-state"><code class="inline-code">equip_choice</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#BIZ-GRW-04">BIZ-GRW-04</a><a class="ref-link" href="#APP-GRW-03">APP-GRW-03</a><a class="ref-link" href="#APP-GRW-04">APP-GRW-04</a><a class="ref-link" href="#PRM-05">PRM-05</a><a class="ref-link" href="#INV-11">INV-11</a><a class="ref-link" href="#DEC-07">DEC-07</a><a class="ref-link" href="#DEC-25">DEC-25</a></div></td>
         <td class="col-source"><div class="note-text">入れ替えまたはスクラップ＆ビルド選択（理由バナー表示・同種+2Lv以上時は対象枠強調＆同一装備重複装着不可：<code class="inline-code">INV-11</code>）。モーダル中は時間停止し、<code class="inline-code">ESC</code> / <code class="inline-code">K</code> キー入力およびキャンセル・破棄操作は無効（閉じるボタンなし）</div><div class="source-cell">
@@ -3859,9 +4521,9 @@
       </tr>
       <tr id="ST-04" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-04" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-04">ST-04</a></td>
-        <td><code class="inline-code">equip_choice</code></td>
-        <td>入れ替えスロット選択（重複時は同装備枠のみ有効）またはスクラップ＆ビルド（所持装備1個強化／枠拡張蓄積）実行（キャンセル・保留不可）</td>
-        <td><code class="inline-code">playing</code></td>
+        <td class="col-state"><code class="inline-code">equip_choice</code></td>
+        <td class="col-prose">入れ替えスロット選択（重複時は同装備枠のみ有効）またはスクラップ＆ビルド（所持装備1個強化／枠拡張蓄積）実行（キャンセル・保留不可）</td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#BIZ-GRW-04">BIZ-GRW-04</a><a class="ref-link" href="#APP-GRW-03">APP-GRW-03</a><a class="ref-link" href="#APP-GRW-04">APP-GRW-04</a><a class="ref-link" href="#GLS-09">GLS-09</a><a class="ref-link" href="#INV-11">INV-11</a><a class="ref-link" href="#DEC-07">DEC-07</a><a class="ref-link" href="#DEC-25">DEC-25</a></div></td>
         <td class="col-source"><div class="note-text">選択結果を即時反映して <code class="inline-code">pendingEquipDrop</code> を消費し探索再開（<code class="inline-code">ESC</code> / <code class="inline-code">K</code> による中断やキャンセル・破棄は不可、<code class="inline-code">resolveEquipChoice</code> で他枠への重複入れ替えは拒否。全5枠Lv8到達時はそもそも <code class="inline-code">equip_choice</code> に遷移せず即時ボーナス付与）</div><div class="source-cell">
@@ -3871,9 +4533,9 @@
       </tr>
       <tr id="ST-05" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-05" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-05">ST-05</a></td>
-        <td><code class="inline-code">playing</code></td>
-        <td>階段に接触（通常階は無条件、3/6/9F守護中ボス階・10F毎大ボス階は <code class="inline-code">getStairsLockCount === 0</code> 後）</td>
-        <td><code class="inline-code">playing（次階層 N+1F）</code></td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
+        <td class="col-prose">階段に接触（通常階は無条件、3/6/9F守護中ボス階・10F毎大ボス階は <code class="inline-code">getStairsLockCount === 0</code> 後）</td>
+        <td class="col-state"><code class="inline-code">playing（次階層 N+1F）</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-01">BIZ-EXP-01</a><a class="ref-link" href="#BIZ-EXP-08">BIZ-EXP-08</a><a class="ref-link" href="#BIZ-EXP-09">BIZ-EXP-09</a><a class="ref-link" href="#BIZ-BOS-03">BIZ-BOS-03</a><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a><a class="ref-link" href="#INV-04">INV-04</a><a class="ref-link" href="#GLS-07">GLS-07</a><a class="ref-link" href="#GLS-15">GLS-15</a><a class="ref-link" href="#DEC-08">DEC-08</a><a class="ref-link" href="#DEC-10">DEC-10</a></div></td>
         <td class="col-source"><div class="note-text">ボス階は封印解除後に <code class="inline-code">advanceToNextFloor</code> 実行</div><div class="source-cell">
@@ -3883,9 +4545,9 @@
       </tr>
       <tr id="ST-06" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-06" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-06">ST-06</a></td>
-        <td><code class="inline-code">playing</code></td>
-        <td>敵接触または敵弾被弾により <code class="inline-code">player.hp &lt;= 0</code></td>
-        <td><code class="inline-code">gameover</code></td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
+        <td class="col-prose">敵接触または敵弾被弾により <code class="inline-code">player.hp &lt;= 0</code></td>
+        <td class="col-state"><code class="inline-code">gameover</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-15">BIZ-EXP-15</a><a class="ref-link" href="#APP-MAP-02">APP-MAP-02</a><a class="ref-link" href="#APP-MAP-08">APP-MAP-08</a><a class="ref-link" href="#GLS-29">GLS-29</a><a class="ref-link" href="#DEC-17">DEC-17</a></div></td>
         <td class="col-source"><div class="note-text">5項目縦リスト（最終フロア・10Fクリア時間・最終レベル・プレイ時間・撃破数）サマリーを表示</div><div class="source-cell">
@@ -3895,9 +4557,9 @@
       </tr>
       <tr id="ST-07" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-07" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-07">ST-07</a></td>
-        <td><code class="inline-code">gameover</code></td>
-        <td>リトライボタン押下</td>
-        <td><code class="inline-code">playing（1F新規生成）</code></td>
+        <td class="col-state"><code class="inline-code">gameover</code></td>
+        <td class="col-prose">リトライボタン押下</td>
+        <td class="col-state"><code class="inline-code">playing（1F新規生成）</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a></div></td>
         <td class="col-source"><div class="note-text"><code class="inline-code">createGameState()</code> でランを初期化</div><div class="source-cell">
@@ -3907,9 +4569,9 @@
       </tr>
       <tr id="ST-08" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-08" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-08">ST-08</a></td>
-        <td><code class="inline-code">playing</code></td>
-        <td>探索中の任意ポーズ操作（<code class="inline-code">ESC</code> / <code class="inline-code">K</code> / 上HUDピル・下部 <code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code> スイッチ）</td>
-        <td><code class="inline-code">skill_tree（2タブポーズ画面）</code></td>
+        <td class="col-state"><code class="inline-code">playing</code></td>
+        <td class="col-prose">探索中の任意ポーズ操作（<code class="inline-code">ESC</code> / <code class="inline-code">K</code> / 上HUDピル・下部 <code class="inline-code">SKILL</code> / <code class="inline-code">GEAR</code> スイッチ）</td>
+        <td class="col-state"><code class="inline-code">skill_tree（2タブポーズ画面）</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-02">BIZ-EXP-02</a><a class="ref-link" href="#BIZ-EXP-11">BIZ-EXP-11</a><a class="ref-link" href="#APP-MAP-02">APP-MAP-02</a><a class="ref-link" href="#APP-MAP-10">APP-MAP-10</a><a class="ref-link" href="#GLS-14">GLS-14</a><a class="ref-link" href="#OQ-04">OQ-04</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-17">DEC-17</a><a class="ref-link" href="#DEC-23">DEC-23</a><a class="ref-link" href="#DEC-24">DEC-24</a><a class="ref-link" href="#DEC-30">DEC-30</a></div></td>
         <td class="col-source"><div class="note-text">時間停止して「スキル」「装備・ギア」2タブでスキル強化・スクラップ進捗・装備詳細スペックを確認可能</div><div class="source-cell">
@@ -3919,9 +4581,9 @@
       </tr>
       <tr id="ST-09" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-09" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-09">ST-09</a></td>
-        <td><code class="inline-code">playing（10F毎到達）</code></td>
-        <td>安全前室の回復の泉接触（100%回復）→ 大ボスアリーナ交戦・撃破 → 階段接触</td>
-        <td><code class="inline-code">playing（11F等へ暫定エンドレス進行）</code></td>
+        <td class="col-state"><code class="inline-code">playing（10F毎到達）</code></td>
+        <td class="col-prose">安全前室の回復の泉接触（100%回復）→ 大ボスアリーナ交戦・撃破 → 階段接触</td>
+        <td class="col-state"><code class="inline-code">playing（11F等へ暫定エンドレス進行）</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-BOS-01">BIZ-BOS-01</a><a class="ref-link" href="#BIZ-BOS-02">BIZ-BOS-02</a><a class="ref-link" href="#BIZ-BOS-03">BIZ-BOS-03</a><a class="ref-link" href="#APP-BOS-01">APP-BOS-01</a><a class="ref-link" href="#APP-BOS-02">APP-BOS-02</a><a class="ref-link" href="#GLS-10">GLS-10</a><a class="ref-link" href="#GLS-15">GLS-15</a><a class="ref-link" href="#PRM-16">PRM-16</a><a class="ref-link" href="#DEC-10">DEC-10</a></div></td>
         <td class="col-source"><div class="note-text">安全前室・回復の泉・大ボス戦・11F以降継続を実装済み</div><div class="source-cell">
@@ -3931,9 +4593,9 @@
       </tr>
       <tr id="ST-10" class="spec-row row-undefined" data-section="transitions" data-status="Disputed" data-undefined="true" data-item-id="ST-10" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-10">ST-10</a></td>
-        <td><code class="inline-code">playing（10F毎大ボス撃破）</code></td>
-        <td>節目大ボス撃破後の正式なクリア祝勝モーダル／エンドレス継続選択UI</td>
-        <td><span class="undef-label">未定義</span></td>
+        <td class="col-state"><code class="inline-code">playing（10F毎大ボス撃破）</code></td>
+        <td class="col-prose">節目大ボス撃破後の正式なクリア祝勝モーダル／エンドレス継続選択UI</td>
+        <td class="col-state"><span class="undef-label">未定義</span></td>
         <td class="col-status"><span class="badge badge-disputed">Disputed（要調整）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-BOS-02">BIZ-BOS-02</a><a class="ref-link" href="#BIZ-BOS-03">BIZ-BOS-03</a><a class="ref-link" href="#APP-BOS-02">APP-BOS-02</a><a class="ref-link" href="#GLS-11">GLS-11</a><a class="ref-link" href="#PRM-16">PRM-16</a><a class="ref-link" href="#DEC-06">DEC-06</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#OQ-02">OQ-02</a></div></td>
         <td class="col-source"><div class="note-text">暫定版11F自動継続は実装済みだが、正式なクリア達成演出・続行選択UIは未定</div><div class="source-cell">
@@ -3943,9 +4605,9 @@
       </tr>
       <tr id="ST-11" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-11" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-11">ST-11</a></td>
-        <td><code class="inline-code">equip_choice</code> / <code class="inline-code">skill_tree</code> / <code class="inline-code">playing</code></td>
-        <td>スクラップ＆ビルド・Lv8同種拾得・または <code class="inline-code">def_sensor</code> Lv4/Lv5 強化による割引適用で枠拡張蓄積がコスト（2→3:1回, 3→4:2回, 4→5:3回・<code class="inline-code">def_sensor</code> -1/-2・下限1）に到達（現在枠 &lt; 5）</td>
-        <td><code class="inline-code">playing</code> / <code class="inline-code">skill_tree</code>（装備枠 +1・上限5）</td>
+        <td class="col-state"><code class="inline-code">equip_choice</code> / <code class="inline-code">skill_tree</code> / <code class="inline-code">playing</code></td>
+        <td class="col-prose">スクラップ＆ビルド・Lv8同種拾得・または <code class="inline-code">def_sensor</code> Lv4/Lv5 強化による割引適用で枠拡張蓄積がコスト（2→3:1回, 3→4:2回, 4→5:3回・<code class="inline-code">def_sensor</code> -1/-2・下限1）に到達（現在枠 &lt; 5）</td>
+        <td class="col-state"><code class="inline-code">playing</code> / <code class="inline-code">skill_tree</code>（装備枠 +1・上限5）</td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#BIZ-GRW-04">BIZ-GRW-04</a><a class="ref-link" href="#APP-GRW-02">APP-GRW-02</a><a class="ref-link" href="#APP-GRW-03">APP-GRW-03</a><a class="ref-link" href="#APP-GRW-04">APP-GRW-04</a><a class="ref-link" href="#GLS-09">GLS-09</a><a class="ref-link" href="#DEC-07">DEC-07</a><a class="ref-link" href="#DEC-11">DEC-11</a><a class="ref-link" href="#DEC-16">DEC-16</a><a class="ref-link" href="#DEC-33">DEC-33</a><a class="ref-link" href="#DEC-36">DEC-36</a><a class="ref-link" href="#PRM-05">PRM-05</a></div></td>
         <td class="col-source"><div class="note-text">初期2枠→最大5枠。5枠到達後のLv8重複はHP/EXPボーナスへ還元</div><div class="source-cell">
@@ -3955,9 +4617,9 @@
       </tr>
       <tr id="ST-12" class="spec-row " data-section="transitions" data-status="Confirmed" data-undefined="false" data-item-id="ST-12" data-source-file="specs/state-transitions.md">
         <td class="col-id"><a class="id-anchor" href="#ST-12">ST-12</a></td>
-        <td><code class="inline-code">title</code></td>
-        <td>STARTボタン押下、または <code class="inline-code">Enter</code> / <code class="inline-code">Space</code> キー入力</td>
-        <td><code class="inline-code">playing（1F開始）</code></td>
+        <td class="col-state"><code class="inline-code">title</code></td>
+        <td class="col-prose">STARTボタン押下、または <code class="inline-code">Enter</code> / <code class="inline-code">Space</code> キー入力</td>
+        <td class="col-state"><code class="inline-code">playing（1F開始）</code></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a></div></td>
         <td class="col-source"><div class="note-text"><code class="inline-code">startGame()</code> で待機状態を解除し、FLOOR 1F バナーを表示</div><div class="source-cell">
@@ -3965,8 +4627,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/state-transitions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="transitions">該当する状態遷移はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="transitions">該当する状態遷移はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -3978,17 +4642,27 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/invariants.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>分類</th><th>不変条件</th><th>検証箇所</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="invariants">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="invariants">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>分類</th><th>不変条件</th><th>検証箇所</th><th>状態</th><th>関連ID</th><th>備考・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="INV-01" class="spec-row" data-section="invariants" data-status="Confirmed" data-item-id="INV-01" data-source-file="specs/invariants.md">
         <td class="col-id"><a class="id-anchor" href="#INV-01">INV-01</a></td>
         <td class="col-cat"><span class="cat-label">マップ生成</span></td>
         <td class="col-prose">スタート地点から上り階段までは必ず通行可能な床経路が存在し、通路同士は <code class="inline-code">3×3</code> 塊に重ならず部屋接続口は幅2タイル以上を保つ</td>
-        <td><div class="sub-code"><code class="inline-code">src/core/dungeon.test.ts</code> (<code class="inline-code">[APP-MAP-01]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/core/dungeon.test.ts</code> (<code class="inline-code">[APP-MAP-01]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-01">BIZ-EXP-01</a><a class="ref-link" href="#BIZ-EXP-06">BIZ-EXP-06</a><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a><a class="ref-link" href="#PRM-11">PRM-11</a></div></td>
         <td class="col-source"><div class="note-text"><code class="inline-code">countSingleTileDoorways === 0</code> かつ BFS 到達確認</div><div class="source-cell">
@@ -4000,7 +4674,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-02">INV-02</a></td>
         <td class="col-cat"><span class="cat-label">HP維持</span></td>
         <td class="col-prose"><code class="inline-code">autoRegenPerSec === 0</code> であり、時間経過のみでHPは回復せず <code class="inline-code">0 &lt;= hp &lt;= maxHp</code> を保つ</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-03]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-03]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-03">BIZ-EXP-03</a><a class="ref-link" href="#APP-MAP-03">APP-MAP-03</a><a class="ref-link" href="#PRM-03">PRM-03</a></div></td>
         <td class="col-source"><div class="note-text">回復オーブ取得時のみ増加</div><div class="source-cell">
@@ -4012,7 +4686,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-03">INV-03</a></td>
         <td class="col-cat"><span class="cat-label">装備枠・採用方針</span></td>
         <td class="col-prose"><code class="inline-code">player.equipment.length &lt;= 5</code>（初期2枠、スクラップ＆ビルドで <code class="inline-code">1/2/3</code> 回蓄積により最大5枠）を満たし、<code class="inline-code">auto_turret</code> は装備候補に含まれない（同一装備の重複装着禁止は <code class="inline-code">INV-11</code>）</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-02]</code>), <code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-02]</code>), <code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-04">BIZ-CMB-04</a><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#PRM-05">PRM-05</a><a class="ref-link" href="#GLS-02">GLS-02</a><a class="ref-link" href="#GLS-03">GLS-03</a><a class="ref-link" href="#DEC-07">DEC-07</a><a class="ref-link" href="#DEC-11">DEC-11</a><a class="ref-link" href="#INV-11">INV-11</a></div></td>
         <td class="col-source"><div class="note-text">初期 <code class="inline-code">MAX_EQUIP_SLOTS = 2</code>、<code class="inline-code">MAX_EQUIP_SLOTS_CAP = 5</code></div><div class="source-cell">
@@ -4024,7 +4698,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-04">INV-04</a></td>
         <td class="col-cat"><span class="cat-label">階層進行</span></td>
         <td class="col-prose"><code class="inline-code">getStairsLockCount(state) &gt; 0</code>（3/6/9F守護中ボスまたは10F毎大ボス <code class="inline-code">isRoomBoss</code> が生存）の間、<code class="inline-code">advanceToNextFloor</code> は実行されない。またボス部屋進入後の <code class="inline-code">bossGateLocked === true</code> 中はプレイヤー・弾丸・部屋内の敵は封鎖ゲートを通過できず（部屋外の敵のみ進入可）、ボス撃破時にのみ解放される。通常階は階段ロックなし</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-01]</code>, <code class="inline-code">[#26/#63]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-01]</code>, <code class="inline-code">[#26/#63]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-08">BIZ-EXP-08</a><a class="ref-link" href="#BIZ-EXP-09">BIZ-EXP-09</a><a class="ref-link" href="#BIZ-BOS-02">BIZ-BOS-02</a><a class="ref-link" href="#BIZ-BOS-03">BIZ-BOS-03</a><a class="ref-link" href="#APP-MAP-01">APP-MAP-01</a><a class="ref-link" href="#APP-BOS-01">APP-BOS-01</a><a class="ref-link" href="#GLS-07">GLS-07</a><a class="ref-link" href="#GLS-15">GLS-15</a><a class="ref-link" href="#ST-05">ST-05</a><a class="ref-link" href="#DEC-08">DEC-08</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-34">DEC-34</a><a class="ref-link" href="#DEC-35">DEC-35</a></div></td>
         <td class="col-source"><div class="note-text">ボス撃破時に封印解除通知とゲート解放を同時実行（増援・リポップ雑魚は無関係）</div><div class="source-cell">
@@ -4036,7 +4710,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-05">INV-05</a></td>
         <td class="col-cat"><span class="cat-label">経済バランス</span></td>
         <td class="col-prose"><code class="inline-code">enemy.isAmbush === true</code> のスカウト追撃ランナーを倒しても、<code class="inline-code">exp</code> / <code class="inline-code">heal</code> / <code class="inline-code">equip</code> のドロップを一切生成しない</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-07">BIZ-EXP-07</a><a class="ref-link" href="#APP-MAP-07">APP-MAP-07</a><a class="ref-link" href="#GLS-06">GLS-06</a><a class="ref-link" href="#DEC-10">DEC-10</a></div></td>
         <td class="col-source"><div class="note-text">警報ループによる経験値稼ぎを構造的に防止</div><div class="source-cell">
@@ -4048,7 +4722,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-06">INV-06</a></td>
         <td class="col-cat"><span class="cat-label">索敵・射線</span></td>
         <td class="col-prose">サブ装備および通常索敵の距離は <code class="inline-code">MAX_TARGET_RANGE (180px)</code> を超えず、全自動攻撃において壁越し（<code class="inline-code">hasLineOfSight === false</code>）またはプレイヤー視界外（<code class="inline-code">isEnemyVisibleToPlayer === false</code>）の標的をターゲット・連鎖・範囲攻撃の対象にしない（メイン武器コアショットのみ <code class="inline-code">arm_base</code> 投資により視界内かつ視線が通る敵へ最大 <code class="inline-code">290px</code> まで例外延長可）</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/combat.mainWeapon.test.ts</code> (<code class="inline-code">[APP-CMB-01 &amp; APP-CMB-03]</code>), <code class="inline-code">src/game/steps/combatHelpers.test.ts</code> (<code class="inline-code">[INV-06]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/combat.mainWeapon.test.ts</code> (<code class="inline-code">[APP-CMB-01 &amp; APP-CMB-03]</code>), <code class="inline-code">src/game/steps/combatHelpers.test.ts</code> (<code class="inline-code">[INV-06]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-03">BIZ-CMB-03</a><a class="ref-link" href="#BIZ-CMB-07">BIZ-CMB-07</a><a class="ref-link" href="#APP-CMB-03">APP-CMB-03</a><a class="ref-link" href="#PRM-06">PRM-06</a><a class="ref-link" href="#PRM-12">PRM-12</a><a class="ref-link" href="#GLS-13">GLS-13</a><a class="ref-link" href="#DEC-09">DEC-09</a><a class="ref-link" href="#DEC-19">DEC-19</a><a class="ref-link" href="#DEC-32">DEC-32</a></div></td>
         <td class="col-source"><div class="note-text"><code class="inline-code">def_sensor</code> Lv5でもサブ装備は 180px 上限を厳守。<code class="inline-code">isAmbush</code> 敵は視認可能扱い、発射済み弾の流れ弾ヒットは維持（<code class="inline-code">DEC-32</code>）</div><div class="source-cell">
@@ -4060,7 +4734,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-07">INV-07</a></td>
         <td class="col-cat"><span class="cat-label">スポーン品質</span></td>
         <td class="col-prose">初期配置およびリポップの敵座標は既配置敵・壁と重複せず、時間リポップは通路を除外した部屋タイルのみ（通常 <code class="inline-code">260px</code>・ボス戦 <code class="inline-code">180px</code> 以上離間、前室除外）を使用する</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-04]</code>), <code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/engine.test.ts</code> (<code class="inline-code">[APP-MAP-04]</code>), <code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-04">BIZ-EXP-04</a><a class="ref-link" href="#BIZ-EXP-07">BIZ-EXP-07</a><a class="ref-link" href="#APP-MAP-04">APP-MAP-04</a><a class="ref-link" href="#NG-11">NG-11</a><a class="ref-link" href="#DEC-10">DEC-10</a></div></td>
         <td class="col-source"><div class="note-text">通路リポップ・安全前室リポップ・同座標多重ポップを禁止</div><div class="source-cell">
@@ -4072,7 +4746,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-08">INV-08</a></td>
         <td class="col-cat"><span class="cat-label">物理安定性</span></td>
         <td class="col-prose">1フレームの経過時間 <code class="inline-code">dt</code> はクランプされ、壁衝突は各軸ごとの押し戻しで壁貫通を起こさない</td>
-        <td><div class="sub-code"><code class="inline-code">src/main.ts#loop</code>, <code class="inline-code">src/game/engine.ts#stepGame</code>, <code class="inline-code">src/core/collision.ts</code></div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/main.ts#loop</code>, <code class="inline-code">src/game/engine.ts#stepGame</code>, <code class="inline-code">src/core/collision.ts</code></div></td>
         <td class="col-status"><span class="badge badge-inferred">Inferred（AI仮提案・要確認）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#APP-MAP-02">APP-MAP-02</a><a class="ref-link" href="#OQ-06">OQ-06</a></div></td>
         <td class="col-source"><div class="note-text"><code class="inline-code">main.ts</code> では <code class="inline-code">0.05s</code>、<code class="inline-code">engine.ts</code> では <code class="inline-code">0.05s</code> 上限</div><div class="source-cell">
@@ -4084,7 +4758,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-09">INV-09</a></td>
         <td class="col-cat"><span class="cat-label">装備上限・経済</span></td>
         <td class="col-prose">所持装備レベルは常に <code class="inline-code">1 &lt;= level &lt;= MAX_EQUIPMENT_LEVEL (8)</code> を満たし、Lv8装備への <code class="inline-code">scrap_upgrade</code> は拒否され、Lv8重複拾得は枠5未満なら自動枠拡張蓄積・枠5到達後はオーバーフローボーナスへ変換される</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-05]</code>), <code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>, <code class="inline-code">[INV-09 / APP-GRW-04]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-05]</code>), <code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>, <code class="inline-code">[INV-09 / APP-GRW-04]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-05">BIZ-CMB-05</a><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#BIZ-GRW-04">BIZ-GRW-04</a><a class="ref-link" href="#APP-CMB-05">APP-CMB-05</a><a class="ref-link" href="#GLS-12">GLS-12</a><a class="ref-link" href="#PRM-13">PRM-13</a><a class="ref-link" href="#PRM-32">PRM-32</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-11">DEC-11</a><a class="ref-link" href="#DEC-16">DEC-16</a></div></td>
         <td class="col-source"><div class="note-text">Lv8到達後の無意味な強化やリソース損失を防止</div><div class="source-cell">
@@ -4096,7 +4770,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-10">INV-10</a></td>
         <td class="col-cat"><span class="cat-label">武装・敵役割保証</span></td>
         <td class="col-prose"><code class="inline-code">pulse_blade</code> は全レベルで <code class="inline-code">fullCircle === false</code>（扇形維持）であり、<code class="inline-code">shooter</code>・守護中ボス（<code class="inline-code">isRoomBoss</code>）・大ボス（<code class="inline-code">isGrandBoss</code>）はノックバックで座標移動しない</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-05]</code>), <code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>, <code class="inline-code">[APP-MAP-07 &amp; APP-CMB-02]</code>)</div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/combat.subEquipment.test.ts</code> (<code class="inline-code">[APP-CMB-05]</code>), <code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[APP-MAP-07]</code>, <code class="inline-code">[APP-MAP-07 &amp; APP-CMB-02]</code>)</div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-05">BIZ-CMB-05</a><a class="ref-link" href="#APP-CMB-05">APP-CMB-05</a><a class="ref-link" href="#APP-MAP-07">APP-MAP-07</a><a class="ref-link" href="#NG-10">NG-10</a><a class="ref-link" href="#NG-12">NG-12</a><a class="ref-link" href="#DEC-10">DEC-10</a><a class="ref-link" href="#DEC-11">DEC-11</a></div></td>
         <td class="col-source"><div class="note-text">装備役割の重複防止と固定砲台・ボス戦ギミックの維持</div><div class="source-cell">
@@ -4108,7 +4782,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-11">INV-11</a></td>
         <td class="col-cat"><span class="cat-label">装備重複防止</span></td>
         <td class="col-prose"><code class="inline-code">player.equipment</code> 内に同一 <code class="inline-code">EquipmentId</code> を2つ以上同時に装備してはならない（+2Lv以上の重複ドロップ時は空き枠の有無にかかわらず <code class="inline-code">equip_choice</code> へ遷移し、UIでは他装備枠の入れ替えを <code class="inline-code">重複不可</code> として無効化、<code class="inline-code">resolveEquipChoice</code> でも他枠への <code class="inline-code">replace</code> を <code class="inline-code">false</code> で拒否する）</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>), <code class="inline-code">src/game/loadout.ts#acquireEquipment</code>, <code class="inline-code">src/game/loadout.ts#resolveEquipChoice</code>, <code class="inline-code">src/ui/modals/equipChoiceModal.ts#renderEquipChoiceModal</code></div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/loadout.test.ts</code> (<code class="inline-code">[APP-GRW-03 &amp; APP-GRW-04]</code>), <code class="inline-code">src/game/loadout.ts#acquireEquipment</code>, <code class="inline-code">src/game/loadout.ts#resolveEquipChoice</code>, <code class="inline-code">src/ui/modals/equipChoiceModal.ts#renderEquipChoiceModal</code></div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-CMB-02">BIZ-CMB-02</a><a class="ref-link" href="#BIZ-GRW-03">BIZ-GRW-03</a><a class="ref-link" href="#BIZ-GRW-04">BIZ-GRW-04</a><a class="ref-link" href="#APP-GRW-03">APP-GRW-03</a><a class="ref-link" href="#APP-GRW-04">APP-GRW-04</a><a class="ref-link" href="#GLS-02">GLS-02</a><a class="ref-link" href="#GLS-09">GLS-09</a><a class="ref-link" href="#INV-03">INV-03</a><a class="ref-link" href="#ST-03">ST-03</a><a class="ref-link" href="#ST-04">ST-04</a><a class="ref-link" href="#DEC-25">DEC-25</a></div></td>
         <td class="col-source"><div class="note-text">+1Lv以下重複時はモーダルを開かず既存枠を自動 <code class="inline-code">Lv+1</code>、+2Lv以上重複時は他枠強化・枠拡張の選択肢のみ許可</div><div class="source-cell">
@@ -4120,7 +4794,7 @@
         <td class="col-id"><a class="id-anchor" href="#INV-12">INV-12</a></td>
         <td class="col-cat"><span class="cat-label">ボス戦</span></td>
         <td class="col-prose">ボスのHP閾値フェーズ遷移（中ボス HP≤50%→Phase 2、大ボス HP≤50%→Phase 2 / HP≤25%→Phase 3）は各フェーズ1回のみ発火し、HPを一気に25%以下まで削った場合は Phase 2 を経由せず Phase 3 へ直接移行して二重発火しない</td>
-        <td><div class="sub-code"><code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[#63]</code>), <code class="inline-code">src/game/steps/enemies/boss.ts#checkBossPhaseTransition</code></div></td>
+        <td class="col-verify"><div class="sub-code"><code class="inline-code">src/game/steps/enemies.test.ts</code> (<code class="inline-code">[#63]</code>), <code class="inline-code">src/game/steps/enemies/boss.ts#checkBossPhaseTransition</code></div></td>
         <td class="col-status"><span class="badge badge-confirmed">Confirmed（決定済み）</span></td>
         <td class="col-refs"><div class="ref-list"><a class="ref-link" href="#BIZ-EXP-09">BIZ-EXP-09</a><a class="ref-link" href="#BIZ-BOS-02">BIZ-BOS-02</a><a class="ref-link" href="#APP-BOS-02">APP-BOS-02</a><a class="ref-link" href="#PRM-14">PRM-14</a><a class="ref-link" href="#PRM-30">PRM-30</a><a class="ref-link" href="#DEC-35">DEC-35</a></div></td>
         <td class="col-source"><div class="note-text">Phase 2 弾幕・ヒットストップと Phase 3 演出の同時二重発火を構造的に防止</div><div class="source-cell">
@@ -4128,8 +4802,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/invariants.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="invariants">該当する不変条件はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="invariants">該当する不変条件はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -4141,12 +4817,22 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/open-questions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>論点</th><th>状態</th><th>関連ID（相互リンク）</th><th>決めるタイミング・トリガー</th><th>保留している間の影響・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="open-questions">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="open-questions">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>論点</th><th>状態</th><th>関連ID（相互リンク）</th><th>決めるタイミング・トリガー</th><th>保留している間の影響・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="OQ-01" class="spec-row" data-section="open-questions" data-status="Confirmed" data-item-id="OQ-01" data-source-file="specs/open-questions.md">
         <td class="col-id"><a class="id-anchor" href="#OQ-01">OQ-01</a></td>
         <td class="col-term"><strong>節目階層（10F毎）の「回復の泉」安全前室・大部屋ボスアリーナ・奥階段部屋のレイアウト（暫定版実装・方針確定済み）</strong></td>
@@ -4257,8 +4943,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/open-questions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="open-questions">該当する未決事項はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="open-questions">該当する未決事項はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -4271,12 +4959,22 @@
   </div>
     </div>
     <div class="nongoal-banner"><strong>宣言:</strong> ここに書かれたものは未定義ではなく、意図的に存在しない。AIはこれらを補完・実装・仕様追加しない</div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>やらないこと</th><th>理由</th><th>状態</th><th>関連ID・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="non-goals">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="non-goals">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>やらないこと</th><th>理由</th><th>状態</th><th>関連ID・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="NG-01" class="spec-row" data-section="non-goals" data-status="Confirmed" data-item-id="NG-01" data-source-file="specs/non-goals.md">
         <td class="col-id"><a class="id-anchor" href="#NG-01">NG-01</a></td>
         <td class="col-term"><strong>設置型オートタレット（<code class="inline-code">auto_turret</code>）の実装・出現プール追加</strong></td>
@@ -4397,8 +5095,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/non-goals.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="non-goals">該当する項目はありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="non-goals">該当する項目はありません。</div>
+        </div>
+      </div>
     </div>
   </section>
       
@@ -4410,12 +5110,22 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/decisions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div>
     </div>
-    <div class="doc-table-wrap">
-      <table class="doc-table">
-        <thead>
-          <tr><th>ID</th><th>日付 / 決定者</th><th>決定事項・理由</th><th>状態 / 遷移</th><th>関連ID</th><th>再検討トリガー・元ファイル</th></tr>
-        </thead>
-        <tbody>
+    
+    <div class="doc-table-shell" data-table-shell="decisions">
+      <div class="table-scroll-bar hidden" data-scroll-bar-for="decisions">
+        <button type="button" class="table-scroll-btn" data-scroll-dir="-1" aria-label="表を左へスクロール">◀</button>
+        <div class="table-scroll-track" aria-hidden="true"><div class="table-scroll-spacer"></div></div>
+        <button type="button" class="table-scroll-btn" data-scroll-dir="1" aria-label="表を右へスクロール">▶</button>
+        <span class="table-scroll-hint">Shift+ホイール / 見出しドラッグ</span>
+      </div>
+      <div class="doc-table-viewport">
+        <div class="doc-table-wrap">
+          
+    <table class="doc-table">
+      <thead>
+        <tr><th>ID</th><th>日付 / 決定者</th><th>決定事項・理由</th><th>状態 / 遷移</th><th>関連ID</th><th>再検討トリガー・元ファイル</th></tr>
+      </thead>
+      <tbody>
       <tr id="DEC-01" class="spec-row" data-section="decisions" data-status="Confirmed" data-item-id="DEC-01" data-source-file="specs/decisions.md">
         <td class="col-id"><a class="id-anchor" href="#DEC-01">DEC-01</a></td>
         <td class="col-date"><span class="date-text">2026-11-14</span><div class="sub-code">先輩</div></td>
@@ -4922,8 +5632,10 @@
     <a class="gh-link" href="https://github.com/Calpim/gemini-toybox/blob/main/dungeon-survivor/specs/decisions.md" target="_blank" rel="noopener" title="GitHubで元ファイルを開く">GitHub ↗</a>
   </div></td>
       </tr></tbody>
-      </table>
-      <div class="section-empty hidden" data-empty-for="decisions">該当する決定ログはありません。</div>
+    </table>
+          <div class="section-empty hidden" data-empty-for="decisions">該当する決定ログはありません。</div>
+        </div>
+      </div>
     </div>
   </section>
     </div>
@@ -4935,6 +5647,10 @@
     const groups = document.querySelectorAll('.trace-group');
     const specRows = document.querySelectorAll('.spec-row');
     const dashItems = document.querySelectorAll('.dash-item');
+    const tableScrollSyncers = [];
+    function syncAllTableScrollbars() {
+      tableScrollSyncers.forEach((fn) => fn());
+    }
     let activeFilter = 'all';
 
     function matchesStatusFilter(status, filter) {
@@ -5016,6 +5732,8 @@
         const matchesStatus = matchesStatusFilter(item.dataset.status, activeFilter);
         item.classList.toggle('hidden', !(matchesSearch && matchesStatus));
       }
+
+      requestAnimationFrame(syncAllTableScrollbars);
     }
 
     buttons.forEach((btn) => {
@@ -5274,6 +5992,205 @@
       });
     })();
 
+    // Keep sticky table scrollbar offset aligned beneath .controls
+    (function initStickyOffsetSync() {
+      const mobileNav = document.querySelector('.mobile-nav-bar');
+      const controlsEl = document.querySelector('.controls');
+      function syncControlsOffset() {
+        if (!controlsEl) return;
+        const navH = mobileNav && getComputedStyle(mobileNav).display !== 'none'
+          ? Math.ceil(mobileNav.getBoundingClientRect().height)
+          : 0;
+        const ctrlH = Math.ceil(controlsEl.getBoundingClientRect().height);
+        document.documentElement.style.setProperty('--controls-bottom', (navH + ctrlH) + 'px');
+      }
+      syncControlsOffset();
+      window.addEventListener('resize', syncControlsOffset);
+      if ('ResizeObserver' in window && controlsEl) {
+        const ro = new ResizeObserver(syncControlsOffset);
+        ro.observe(controlsEl);
+      }
+    })();
+
+    // Sticky table horizontal scrollbar, edge shadows, Shift+wheel, and thead drag
+    (function initTableScrollUX() {
+      const shells = Array.from(document.querySelectorAll('.doc-table-shell'));
+      shells.forEach((shell) => {
+        const wrap = shell.querySelector('.doc-table-wrap');
+        const table = wrap ? wrap.querySelector('table') : null;
+        const thead = table ? table.querySelector('thead') : null;
+        const bar = shell.querySelector('.table-scroll-bar');
+        const track = shell.querySelector('.table-scroll-track');
+        const spacer = shell.querySelector('.table-scroll-spacer');
+        const prevBtn = shell.querySelector('.table-scroll-btn[data-scroll-dir="-1"]');
+        const nextBtn = shell.querySelector('.table-scroll-btn[data-scroll-dir="1"]');
+        if (!wrap) return;
+
+        let lastSyncedTrackLeft = -1;
+        let lastSyncedWrapLeft = -1;
+
+        function updateEdges() {
+          const isOverflowing = wrap.scrollWidth > wrap.clientWidth + 1;
+          shell.classList.toggle('is-scrollable', isOverflowing);
+          if (bar) bar.classList.toggle('hidden', !isOverflowing);
+          if (!isOverflowing) {
+            shell.classList.remove('can-scroll-left', 'can-scroll-right');
+            return;
+          }
+          if (spacer) spacer.style.width = wrap.scrollWidth + 'px';
+          const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+          const left = wrap.scrollLeft;
+          shell.classList.toggle('can-scroll-left', left > 1);
+          shell.classList.toggle('can-scroll-right', left < maxScroll - 1);
+          if (prevBtn) prevBtn.disabled = left <= 1;
+          if (nextBtn) nextBtn.disabled = left >= maxScroll - 1;
+        }
+
+        function sync() {
+          updateEdges();
+          if (track && Math.abs(track.scrollLeft - wrap.scrollLeft) > 1) {
+            track.scrollLeft = wrap.scrollLeft;
+            lastSyncedTrackLeft = track.scrollLeft;
+          }
+        }
+
+        tableScrollSyncers.push(sync);
+        sync();
+
+        wrap.addEventListener('scroll', () => {
+          updateEdges();
+          if (Math.abs(wrap.scrollLeft - lastSyncedWrapLeft) <= 1) {
+            lastSyncedWrapLeft = -1;
+            return;
+          }
+          lastSyncedWrapLeft = -1;
+          if (track && Math.abs(track.scrollLeft - wrap.scrollLeft) > 1) {
+            track.scrollLeft = wrap.scrollLeft;
+            lastSyncedTrackLeft = track.scrollLeft;
+          }
+        });
+
+        if (track) {
+          track.addEventListener('scroll', () => {
+            if (Math.abs(track.scrollLeft - lastSyncedTrackLeft) <= 1) {
+              lastSyncedTrackLeft = -1;
+              return;
+            }
+            lastSyncedTrackLeft = -1;
+            wrap.scrollLeft = track.scrollLeft;
+            lastSyncedWrapLeft = wrap.scrollLeft;
+            updateEdges();
+          });
+        }
+
+        [prevBtn, nextBtn].forEach((btn) => {
+          if (!btn) return;
+          btn.addEventListener('click', () => {
+            const dir = Number(btn.dataset.scrollDir || 1);
+            const step = Math.max(240, Math.round(wrap.clientWidth * 0.55));
+            wrap.scrollBy({ left: dir * step, behavior: 'smooth' });
+          });
+        });
+
+        wrap.addEventListener('wheel', (e) => {
+          if (!e.shiftKey) return;
+          const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+          if (Math.abs(delta) === 0 || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+          wrap.scrollLeft += delta;
+          e.preventDefault();
+        }, { passive: false });
+
+        if (thead) {
+          let dragging = false;
+          let startX = 0;
+          let startScroll = 0;
+
+          thead.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || wrap.scrollWidth <= wrap.clientWidth + 1) return;
+            dragging = true;
+            startX = e.clientX;
+            startScroll = wrap.scrollLeft;
+            shell.classList.add('is-dragging');
+            e.preventDefault();
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            wrap.scrollLeft = startScroll - (e.clientX - startX);
+          });
+
+          window.addEventListener('mouseup', () => {
+            if (!dragging) return;
+            dragging = false;
+            shell.classList.remove('is-dragging');
+          });
+        }
+
+        if ('ResizeObserver' in window) {
+          const ro = new ResizeObserver(sync);
+          ro.observe(wrap);
+          if (table) ro.observe(table);
+        }
+      });
+
+      window.addEventListener('resize', syncAllTableScrollbars);
+    })();
+
+    // State diagram node click -> highlight matching rows in #sec-state-transitions table
+    (function initStateDiagramInteraction() {
+      const diagramEl = document.getElementById('mermaidDiagram');
+      const secEl = document.getElementById('sec-state-transitions');
+      if (!diagramEl || !secEl) return;
+
+      let selectedState = null;
+
+      function applyStateHighlight() {
+        const nodeBtns = diagramEl.querySelectorAll('.sd-node[data-state-node]');
+        nodeBtns.forEach((btn) => {
+          const match = selectedState !== null && btn.dataset.stateNode === selectedState;
+          btn.classList.toggle('is-selected', match);
+          btn.setAttribute('aria-pressed', match ? 'true' : 'false');
+        });
+
+        const clearBtn = document.getElementById('clearStateFilterBtn');
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', selectedState === null);
+        }
+
+        const rows = secEl.querySelectorAll('tbody tr.spec-row');
+        rows.forEach((row) => {
+          if (selectedState === null) {
+            row.classList.remove('state-highlight', 'state-dimmed');
+            return;
+          }
+          const cells = row.querySelectorAll('td');
+          const fromText = cells[1] ? cells[1].textContent || '' : '';
+          const toText = cells[3] ? cells[3].textContent || '' : '';
+          const fromTokens = fromText.split(/[^A-Za-z0-9_-]+/);
+          const toTokens = toText.split(/[^A-Za-z0-9_-]+/);
+          const matches = fromTokens.includes(selectedState) || toTokens.includes(selectedState);
+          row.classList.toggle('state-highlight', matches);
+          row.classList.toggle('state-dimmed', !matches);
+        });
+      }
+
+      diagramEl.addEventListener('click', (e) => {
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        const btn = target.closest('.sd-node[data-state-node]');
+        if (btn) {
+          const nodeName = btn.dataset.stateNode || '';
+          selectedState = selectedState === nodeName ? null : nodeName;
+          applyStateHighlight();
+          return;
+        }
+        if (target.closest('#clearStateFilterBtn')) {
+          selectedState = null;
+          applyStateHighlight();
+        }
+      });
+    })();
+
     // Client-side Mermaid rendering with guaranteed raw-source fallback on failure
     (async function initMermaidWithFallback() {
       const diagramEl = document.getElementById('mermaidDiagram');
@@ -5282,8 +6199,9 @@
       const toggleBtn = document.getElementById('toggleMermaidSourceBtn');
       if (!diagramEl || !sourceEl) return;
 
+      const isStructured = diagramEl.dataset.diagramMode === 'structured';
       const rawSource = (sourceEl.textContent || '').trim();
-      let renderedOk = false;
+      let renderedOk = isStructured;
 
       if (toggleBtn) {
         toggleBtn.addEventListener('click', () => {
@@ -5295,6 +6213,8 @@
           diagramEl.classList.toggle('hidden', !sourceHidden);
         });
       }
+
+      if (isStructured) return;
 
       try {
         const timeoutPromise = new Promise((_, reject) =>

@@ -18,10 +18,13 @@ import {
   parseOpenQuestions,
   parseOverrideTargets,
   parseParameters,
+  parseStateDiagram,
   parseStateTransitions,
   renderFormulaExpression,
   renderHtml,
   renderInlineCodeText,
+  renderParameterValue,
+  renderStateDiagram,
   resolveDecisionAddendums,
   validateExtendedSpecs,
   validateInvariantTests,
@@ -843,5 +846,127 @@ stateDiagram-v2
     assert.match(genericLabels, /class="formula-group-label">ボス覚醒時<\/div>/);
     assert.match(genericLabels, /class="formula-group-label"><code class="inline-code">10F毎<\/code>ボス階<\/div>/);
     assert.doesNotMatch(genericLabels, /class="formula-group-label">cond \? a/);
+  });
+
+  it('formats scalar, compound, and mixed parameter values cleanly without breaking inner slashes or XSS safety', () => {
+    const scalar = renderParameterValue('`210`');
+    assert.match(scalar, /param-val-scalar/);
+    assert.match(scalar, /<code class="inline-code">210<\/code>/);
+
+    const pct = renderParameterValue('`1.5%`');
+    assert.match(pct, /param-val-scalar/);
+    assert.match(pct, /1\.5%/);
+
+    const mixed = renderParameterValue('`25`（Lv15まで `×1.32` / Lv16以降は線形 `+220`）');
+    assert.match(mixed, /param-val-mixed/);
+    assert.match(mixed, /class="param-val-lead"><code class="inline-code">25<\/code>/);
+    assert.equal((mixed.match(/class="param-note-item"/g) || []).length, 2);
+    assert.equal(validateNoRawMarkdown(mixed).rawBacktickCount, 0);
+
+    const compound = renderParameterValue(
+      '`3/6/9F (floor%10 ∈ {3,6,9}) / tank基礎値［HP×2.2 / 速度 108］｜Phase1: 8方向 / CD 1.5s｜Phase2(ENRAGED): 2連突進 / arm_base(基準威力+25/50/80%)`',
+    );
+    assert.match(compound, /param-val-structured/);
+    assert.equal((compound.match(/class="param-group"/g) || []).length, 3);
+    assert.match(compound, /3\/6\/9F \(floor%10 ∈ \{3,6,9\}\)/);
+    assert.match(compound, /tank基礎値［HP×2\.2 \/ 速度 108］/);
+    assert.match(compound, /class="param-key">Phase1<\/span>/);
+    assert.match(compound, /class="param-key">Phase2\(ENRAGED\)<\/span>/);
+    assert.match(compound, /class="param-key">arm_base<\/span>/);
+    assert.match(compound, /\+25\/50\/80%/);
+    assert.equal(validateNoRawMarkdown(compound).rawBacktickCount, 0);
+
+    const xss = renderParameterValue('`<script>alert(1)</script> / a: <b>x</b>`');
+    assert.doesNotMatch(xss, /<script>/);
+    assert.match(xss, /&lt;script&gt;/);
+  });
+
+  it('splits slash-only parameter lists without full-width pipes and handles single, empty, and fallback inputs', () => {
+    const slashList = renderParameterValue('`威力 14 / CD 0.58s / blade(25, 0.88s) / 射程(A / B)`');
+    assert.match(slashList, /class="param-val param-val-list"/);
+    assert.doesNotMatch(slashList, /class="param-group"/);
+    assert.equal((slashList.match(/class="param-item"/g) || []).length, 4);
+    assert.match(slashList, /威力 14/);
+    assert.match(slashList, /CD 0\.58s/);
+    assert.match(slashList, /class="param-key">blade<\/span>/);
+    assert.match(slashList, /射程\(A \/ B\)/);
+    assert.equal(validateNoRawMarkdown(slashList).rawBacktickCount, 0);
+
+    const single = renderParameterValue('`所持最低Lv基準（-1〜+2 ランダム）`');
+    assert.match(single, /class="param-val param-val-single"/);
+    assert.doesNotMatch(single, /class="param-item"/);
+    assert.match(single, /所持最低Lv基準（-1〜\+2 ランダム）/);
+
+    assert.equal(renderParameterValue(''), '');
+    assert.equal(renderParameterValue(null), '');
+
+    const fallback = renderParameterValue('通常 `A` と `B`');
+    assert.match(fallback, /^<span class="param-val">/);
+    assert.match(fallback, /<code class="inline-code">A<\/code>/);
+    assert.match(fallback, /<code class="inline-code">B<\/code>/);
+    assert.equal(validateNoRawMarkdown(fallback).rawBacktickCount, 0);
+  });
+
+  it('parses actual state-transitions.md Mermaid diagram into collision-free structured diagram and falls back on unsupported syntax', () => {
+    const extended = loadExtendedSpecs(projectRoot);
+    const mermaidSrc = extended.stateTransitions.mermaidBlocks[0];
+    const parsed = parseStateDiagram(mermaidSrc);
+
+    assert.equal(parsed.supported, true);
+    assert.equal(parsed.hubId, 'playing');
+    assert.equal(parsed.startChain.length, 2);
+    assert.equal(parsed.selfLoops.length, 1);
+    assert.deepEqual(
+      parsed.branches.map((b) => b.id),
+      ['skill_tree', 'equip_choice', 'gameover'],
+    );
+
+    const rendered = renderStateDiagram(mermaidSrc, extended.stateTransitions.items);
+    assert.equal(rendered.rendered, true);
+    assert.match(rendered.html, /data-state-node="playing"/);
+    assert.match(rendered.html, /data-state-node="skill_tree"/);
+    assert.match(rendered.html, /data-state-node="equip_choice"/);
+    assert.match(rendered.html, /data-state-node="gameover"/);
+    assert.match(rendered.html, /ST-10/);
+    for (const edge of parsed.edges) {
+      const escapedLabel = edge.label
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+      assert.ok(rendered.html.includes(escapedLabel), `Missing edge label in diagram: ${edge.label}`);
+    }
+    assert.equal(validateNoRawMarkdown(rendered.html).rawBacktickCount, 0);
+    assert.equal(validateNoRawMarkdown(rendered.html).rawBoldCount, 0);
+
+    const nested = parseStateDiagram('stateDiagram-v2\n  state Composite {\n    a --> b\n  }');
+    assert.equal(nested.supported, false);
+
+    const nonHub = parseStateDiagram('stateDiagram-v2\n  [*] --> a\n  a --> b\n  b --> c\n  c --> a');
+    assert.equal(nonHub.supported, false);
+
+    const xssEdge = renderStateDiagram(
+      'stateDiagram-v2\n  [*] --> a : `code` **bold**\n  a --> b : <img src=x onerror=alert(1)>',
+    );
+    assert.equal(xssEdge.rendered, true);
+    assert.doesNotMatch(xssEdge.html, /<img /);
+    assert.equal(validateNoRawMarkdown(xssEdge.html).rawBacktickCount, 0);
+    assert.equal(validateNoRawMarkdown(xssEdge.html).rawBoldCount, 0);
+  });
+
+  it('renders sticky horizontal scroll UX shells and structured state diagram container in full HTML', () => {
+    const biz = loadFeaturesFromDir(path.join(projectRoot, 'specs', 'business'));
+    const app = loadFeaturesFromDir(path.join(projectRoot, 'specs', 'app'));
+    const graph = buildTraceabilityGraph(biz, app);
+    const extended = loadExtendedSpecs(projectRoot);
+    const html = renderHtml(graph, 'Dungeon Survivor — 仕様書ビューア', extended);
+
+    assert.match(html, /data-table-shell="parameters"/);
+    assert.match(html, /data-scroll-bar-for="parameters"/);
+    assert.match(html, /class="table-scroll-btn" data-scroll-dir="-1"/);
+    assert.match(html, /class="table-scroll-btn" data-scroll-dir="1"/);
+    assert.match(html, /class="doc-table-viewport"/);
+    assert.match(html, /id="mermaidDiagram"[^>]*data-diagram-mode="structured"/);
   });
 });
