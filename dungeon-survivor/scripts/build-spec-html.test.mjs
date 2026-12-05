@@ -881,6 +881,32 @@ stateDiagram-v2
     assert.match(xss, /&lt;script&gt;/);
   });
 
+  it('splits slash-only parameter lists without full-width pipes and handles single, empty, and fallback inputs', () => {
+    const slashList = renderParameterValue('`威力 14 / CD 0.58s / blade(25, 0.88s) / 射程(A / B)`');
+    assert.match(slashList, /class="param-val param-val-list"/);
+    assert.doesNotMatch(slashList, /class="param-group"/);
+    assert.equal((slashList.match(/class="param-item"/g) || []).length, 4);
+    assert.match(slashList, /威力 14/);
+    assert.match(slashList, /CD 0\.58s/);
+    assert.match(slashList, /class="param-key">blade<\/span>/);
+    assert.match(slashList, /射程\(A \/ B\)/);
+    assert.equal(validateNoRawMarkdown(slashList).rawBacktickCount, 0);
+
+    const single = renderParameterValue('`所持最低Lv基準（-1〜+2 ランダム）`');
+    assert.match(single, /class="param-val param-val-single"/);
+    assert.doesNotMatch(single, /class="param-item"/);
+    assert.match(single, /所持最低Lv基準（-1〜\+2 ランダム）/);
+
+    assert.equal(renderParameterValue(''), '');
+    assert.equal(renderParameterValue(null), '');
+
+    const fallback = renderParameterValue('通常 `A` と `B`');
+    assert.match(fallback, /^<span class="param-val">/);
+    assert.match(fallback, /<code class="inline-code">A<\/code>/);
+    assert.match(fallback, /<code class="inline-code">B<\/code>/);
+    assert.equal(validateNoRawMarkdown(fallback).rawBacktickCount, 0);
+  });
+
   it('parses actual state-transitions.md Mermaid diagram into collision-free structured diagram and falls back on unsupported syntax', () => {
     const extended = loadExtendedSpecs(projectRoot);
     const mermaidSrc = extended.stateTransitions.mermaidBlocks[0];
